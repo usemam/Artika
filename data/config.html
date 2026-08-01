@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artika Bridge - Configuration</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/">Control</a>
+        <a href="/setup">Setup</a>
+        <a href="/config" class="active">Config</a>
+        <a href="/ota">Update</a>
+    </nav>
+
+    <main>
+        <h1>Configuration</h1>
+
+        <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+        <!-- WiFi Settings -->
+        <section class="card" aria-labelledby="wifi-heading">
+            <h2 id="wifi-heading">WiFi</h2>
+            <form id="wifi-form" onsubmit="return submitWiFiConfig(event)" novalidate>
+                <div class="form-group">
+                    <label for="wifi-ssid">SSID</label>
+                    <input type="text" id="wifi-ssid" name="ssid" required
+                           maxlength="32" aria-describedby="wifi-ssid-error">
+                    <span id="wifi-ssid-error" class="field-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="wifi-password">Password</label>
+                    <input type="password" id="wifi-password" name="password"
+                           maxlength="64" aria-describedby="wifi-password-error">
+                    <span id="wifi-password-error" class="field-error" role="alert"></span>
+                </div>
+                <button type="submit" class="btn-primary">Save WiFi</button>
+            </form>
+        </section>
+
+        <!-- MQTT Settings -->
+        <section class="card" aria-labelledby="mqtt-heading">
+            <h2 id="mqtt-heading">MQTT</h2>
+            <form id="mqtt-form" onsubmit="return submitMQTTConfig(event)" novalidate>
+                <div class="form-group">
+                    <label for="mqtt-host">Host</label>
+                    <input type="text" id="mqtt-host" name="host" required
+                           maxlength="64" placeholder="192.168.1.100"
+                           aria-describedby="mqtt-host-error">
+                    <span id="mqtt-host-error" class="field-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="mqtt-port">Port</label>
+                    <input type="number" id="mqtt-port" name="port"
+                           min="1" max="65535" value="1883"
+                           aria-describedby="mqtt-port-error">
+                    <span id="mqtt-port-error" class="field-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="mqtt-username">Username</label>
+                    <input type="text" id="mqtt-username" name="username"
+                           maxlength="32" aria-describedby="mqtt-username-error">
+                    <span id="mqtt-username-error" class="field-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="mqtt-password">Password</label>
+                    <input type="password" id="mqtt-password" name="password"
+                           maxlength="64" aria-describedby="mqtt-password-error">
+                    <span id="mqtt-password-error" class="field-error" role="alert"></span>
+                </div>
+                <button type="submit" class="btn-primary">Save MQTT</button>
+            </form>
+        </section>
+
+        <!-- RF Settings -->
+        <section class="card" aria-labelledby="rf-heading">
+            <h2 id="rf-heading">RF Radio</h2>
+            <form id="rf-form" onsubmit="return submitRFConfig(event)" novalidate>
+                <div class="form-group">
+                    <label for="rf-channel">Channel (0–125)</label>
+                    <input type="number" id="rf-channel" name="channel"
+                           min="0" max="125" required
+                           aria-describedby="rf-channel-error">
+                    <span id="rf-channel-error" class="field-error" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="rf-address">Address (10 hex characters)</label>
+                    <input type="text" id="rf-address" name="address"
+                           pattern="[0-9a-fA-F]{10}" maxlength="10" required
+                           placeholder="A1B2C3D4E5"
+                           aria-describedby="rf-address-error">
+                    <span id="rf-address-error" class="field-error" role="alert"></span>
+                </div>
+                <button type="submit" class="btn-primary">Save RF</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>loadConfig();</script>
+</body>
+</html>

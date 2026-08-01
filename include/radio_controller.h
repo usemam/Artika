@@ -1,0 +1,85 @@
+#pragma once
+
+#ifndef NATIVE_BUILD
+
+#include <stdint.h>
+#include "models.h"
+
+/**
+ * RadioController — Wraps the CC1101 transceiver for 433 MHz OOK communication.
+ *
+ * Uses SmartRC-CC1101-Driver-Lib for CC1101 register configuration and
+ * RCSwitch for OOK encoding/decoding (common for ceiling fan remotes).
+ *
+ * SPI Wiring (ESP32 VSPI):
+ *   MOSI  → GPIO 23
+ *   MISO  → GPIO 19
+ *   SCK   → GPIO 18
+ *   CSN   → GPIO 5
+ *   GDO0  → GPIO 4  (TX/RX data pin)
+ *   GDO2  → GPIO 2  (optional, for RX interrupt)
+ */
+class RadioController {
+public:
+    RadioController();
+    ~RadioController();
+
+    // Initialization
+    bool begin(uint8_t gdo0Pin = 4, uint8_t csnPin = 5);
+    bool isInitialized() const;
+
+    // Configuration
+    void setFrequency(float mhz);               // e.g., 433.92
+    void setModulation(uint8_t mod);             // 0=2-FSK, 1=GFSK, 2=ASK/OOK, 3=4-FSK, 4=MSK
+    void setBandwidth(float bw);                 // RX filter bandwidth in kHz
+    void setDataRate(uint8_t rate);              // kept for interface compat (ignored for OOK)
+    void setChannel(uint8_t channel);            // CC1101 channel number
+    void setAddress(const uint8_t* addr, uint8_t len); // kept for interface compat
+    void setCRCMode(uint8_t crc);                // kept for interface compat
+    void setPayloadSize(uint8_t size);           // kept for interface compat
+    void setAutoRetry(uint8_t delay, uint8_t count); // kept for interface compat
+
+    // Transmission — OOK using RCSwitch protocol
+    TransmitResult transmit(const uint8_t* payload, uint8_t len);
+    TransmitResult transmitBurst(const uint8_t* payload, uint8_t len,
+                                  uint8_t count, uint16_t delayMs);
+
+    // Transmit a raw code (for RCSwitch-style remotes)
+    TransmitResult transmitCode(unsigned long code, uint8_t bitLength = 24,
+                                 uint8_t protocol = 1, uint8_t repeats = 10);
+
+    // Reception (sniffer mode)
+    void startListening();
+    void stopListening();
+    bool available();
+    PacketCapture read();
+
+    // Get the last received RCSwitch code
+    unsigned long getReceivedCode() const;
+    uint8_t getReceivedBitLength() const;
+    uint8_t getReceivedProtocol() const;
+
+    // Diagnostics
+    bool testRPD();          // RSSI above threshold
+    int8_t getRSSI() const;  // Current RSSI in dBm
+    uint8_t getChannel() const;
+
+    // Raw pulse capture (bypasses RCSwitch for unknown protocols)
+    void startRawCapture();
+    void stopRawCapture();
+    uint16_t getRawPulseCount() const;
+    uint16_t getRawPulse(uint16_t index) const;
+    void resetRawCapture();
+
+private:
+    bool initialized_;
+    uint8_t gdo0Pin_;
+    uint8_t currentChannel_;
+    float frequency_;
+    bool listening_;
+
+    // Verify the CC1101 module responds over SPI
+    bool verifySPI();
+};
+
+#endif // NATIVE_BUILD

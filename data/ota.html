@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artika Bridge - Firmware Update</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/">Control</a>
+        <a href="/setup">Setup</a>
+        <a href="/ota" class="active">Update</a>
+    </nav>
+
+    <main>
+        <h1>Firmware Update</h1>
+
+        <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+        <section class="card" aria-labelledby="ota-heading">
+            <h2 id="ota-heading">Upload Firmware</h2>
+            <form id="ota-form" onsubmit="return handleOTASubmit(event)" novalidate>
+                <div class="form-group">
+                    <label for="ota-file">Firmware Binary (.bin)</label>
+                    <input type="file" id="ota-file" name="firmware"
+                           accept=".bin" required
+                           aria-describedby="ota-file-error">
+                    <span id="ota-file-error" class="field-error" role="alert"></span>
+                </div>
+
+                <div id="ota-progress-container" class="hidden">
+                    <div class="progress-bar" role="progressbar"
+                         aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                        <div id="ota-progress-fill" class="progress-fill"></div>
+                    </div>
+                    <span id="ota-progress-text" class="progress-text">0%</span>
+                </div>
+
+                <div id="ota-status" class="ota-status hidden" aria-live="polite"></div>
+
+                <button type="submit" id="ota-submit" class="btn-primary">Upload & Update</button>
+            </form>
+        </section>
+
+        <section class="card" aria-labelledby="info-heading">
+            <h2 id="info-heading">Device Info</h2>
+            <div class="status-grid">
+                <div class="status-item">
+                    <span class="status-label">Uptime</span>
+                    <span id="info-uptime" class="status-value">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Radio</span>
+                    <span id="info-radio" class="status-value">--</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>fetchStatusOnce();</script>
+</body>
+</html>

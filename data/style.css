@@ -1,0 +1,538 @@
+/* Artika Bridge — Responsive Styles */
+
+:root {
+    --bg: #1a1a2e;
+    --card-bg: #16213e;
+    --primary: #0f3460;
+    --accent: #e94560;
+    --text: #eaeaea;
+    --text-dim: #a0a0b0;
+    --success: #4caf50;
+    --error: #e94560;
+    --warning: #ff9800;
+    --border: #2a2a4a;
+    --radius: 8px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+}
+
+/* Navigation */
+nav {
+    display: flex;
+    gap: 0;
+    background: var(--primary);
+    padding: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+nav a {
+    color: var(--text-dim);
+    text-decoration: none;
+    padding: 12px 20px;
+    font-weight: 500;
+    transition: background 0.2s, color 0.2s;
+}
+
+nav a:hover {
+    background: rgba(255,255,255,0.1);
+    color: var(--text);
+}
+
+nav a.active {
+    color: var(--text);
+    background: rgba(255,255,255,0.15);
+    border-bottom: 2px solid var(--accent);
+}
+
+/* Main content */
+main {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+h1 {
+    font-size: 1.4rem;
+    margin-bottom: 16px;
+    color: var(--text);
+}
+
+/* Cards */
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.card h2 {
+    font-size: 1rem;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Control rows */
+.control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+.control-row label {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    min-width: 70px;
+}
+
+/* Button groups */
+.btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.btn-group button {
+    background: var(--primary);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.btn-group button:hover {
+    background: rgba(15, 52, 96, 0.8);
+    border-color: var(--accent);
+}
+
+.btn-group button:active {
+    background: var(--accent);
+}
+
+.btn-group button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.btn-cancel {
+    background: transparent !important;
+    border-color: var(--error) !important;
+    color: var(--error) !important;
+}
+
+/* Status grid */
+.status-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.status-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.status-label {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+}
+
+.status-value {
+    font-weight: 500;
+    font-size: 0.85rem;
+}
+
+/* Forms */
+.form-group {
+    margin-bottom: 14px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.form-group input.invalid {
+    border-color: var(--error);
+}
+
+.field-error {
+    display: block;
+    color: var(--error);
+    font-size: 0.8rem;
+    min-height: 1.2em;
+    margin-top: 2px;
+}
+
+.btn-primary {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 10px 24px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    width: 100%;
+    transition: opacity 0.2s;
+}
+
+.btn-primary:hover {
+    opacity: 0.9;
+}
+
+.btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Toast notifications */
+.toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 24px;
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+    z-index: 200;
+    transition: opacity 0.3s;
+    max-width: 90%;
+    text-align: center;
+}
+
+.toast.error {
+    background: var(--error);
+    color: white;
+}
+
+.toast.success {
+    background: var(--success);
+    color: white;
+}
+
+.toast.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Progress bar */
+.progress-bar {
+    height: 20px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s;
+}
+
+.progress-text {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    text-align: center;
+    display: block;
+}
+
+.ota-status {
+    padding: 10px;
+    border-radius: 4px;
+    margin: 12px 0;
+    font-size: 0.85rem;
+}
+
+.ota-status.success {
+    background: rgba(76, 175, 80, 0.2);
+    color: var(--success);
+}
+
+.ota-status.error {
+    background: rgba(233, 69, 96, 0.2);
+    color: var(--error);
+}
+
+/* Utility */
+.hidden {
+    display: none !important;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    main {
+        padding: 10px;
+    }
+
+    .control-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .btn-group {
+        width: 100%;
+    }
+
+    .btn-group button {
+        flex: 1;
+        min-width: 36px;
+        padding: 8px 8px;
+    }
+
+    .status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    nav a {
+        padding: 10px 14px;
+        font-size: 0.85rem;
+    }
+}
+
+@media (min-width: 768px) {
+    main {
+        padding: 24px;
+    }
+
+    .card {
+        padding: 20px;
+    }
+}
+
+
+/* Device tabs */
+.device-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 16px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.device-tab {
+    flex: 1;
+    background: var(--card-bg);
+    color: var(--text-dim);
+    border: none;
+    padding: 10px 16px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.device-tab:not(:last-child) {
+    border-right: 1px solid var(--border);
+}
+
+.device-tab:hover {
+    background: rgba(255,255,255,0.05);
+    color: var(--text);
+}
+
+.device-tab.active {
+    background: var(--accent);
+    color: white;
+}
+
+/* Setup / Learn page */
+.subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-bottom: 16px;
+}
+
+.learn-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.learn-row:last-child {
+    border-bottom: none;
+}
+
+.learn-label {
+    flex: 1;
+    font-size: 0.9rem;
+}
+
+.learn-status {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    min-width: 80px;
+    text-align: right;
+}
+
+.learn-status.learned {
+    color: var(--success);
+}
+
+.btn-learn {
+    background: var(--primary);
+    color: var(--text);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.btn-learn:hover {
+    background: var(--accent);
+}
+
+.btn-test {
+    background: transparent;
+    color: var(--success);
+    border: 1px solid var(--success);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.btn-test:hover {
+    background: rgba(76, 175, 80, 0.2);
+}
+
+.setup-steps {
+    padding-left: 20px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    line-height: 2;
+}
+
+.setup-steps strong {
+    color: var(--text);
+}
+
+.note {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 10px;
+    font-style: italic;
+}
+
+/* Modal */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 300;
+}
+
+.modal-content {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 30px;
+    text-align: center;
+    max-width: 320px;
+    width: 90%;
+}
+
+.modal-icon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.modal-content h3 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+}
+
+.modal-content p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+}
+
+.modal-progress {
+    height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.modal-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.1s linear;
+}
+
+.btn-cancel-modal {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.btn-cancel-modal:hover {
+    color: var(--text);
+    border-color: var(--text-dim);
+}

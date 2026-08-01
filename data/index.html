@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artika Bridge - Control</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/" class="active">Control</a>
+        <a href="/setup">Setup</a>
+        <a href="/ota">Update</a>
+    </nav>
+
+    <main>
+        <h1>Artika Fan Control</h1>
+
+        <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+        <!-- Device Tabs -->
+        <div class="device-tabs">
+            <button class="device-tab active" onclick="selectDevice(0)">Bedroom</button>
+            <button class="device-tab" onclick="selectDevice(1)">Living Room</button>
+        </div>
+
+        <!-- Fan -->
+        <section class="card">
+            <h2>FAN</h2>
+            <div class="control-row">
+                <label>Power</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('fan','on')">On/Off</button>
+                </div>
+            </div>
+            <div class="control-row">
+                <label>Speed</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('fan','speed',1)">Low</button>
+                    <button onclick="sendCmd('fan','speed',2)">Med</button>
+                    <button onclick="sendCmd('fan','speed',3)">High</button>
+                </div>
+            </div>
+            <div class="control-row">
+                <label>Direction</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('fan','reverse')">FWR / REV</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Light -->
+        <section class="card">
+            <h2>LIGHT</h2>
+            <div class="control-row">
+                <label>Power</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('light','on')">On/Off</button>
+                </div>
+            </div>
+            <div class="control-row">
+                <label>Brightness</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('light','dimmer_up')">&#9728; Brighter</button>
+                    <button onclick="sendCmd('light','dimmer_down')">&#9728; Dimmer</button>
+                </div>
+            </div>
+            <div class="control-row">
+                <label>Color Temp</label>
+                <div class="btn-group">
+                    <button onclick="sendCmd('light','cool')">Cool</button>
+                    <button onclick="sendCmd('light','warm')">Warm</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Timer -->
+        <section class="card">
+            <h2>TIMER</h2>
+            <div class="control-row">
+                <label>Auto Off</label>
+                <div class="btn-group">
+                    <button onclick="sendTimer('1h')">1H</button>
+                    <button onclick="sendTimer('4h')">4H</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>
+        var currentDevice = 0;
+
+        function selectDevice(id) {
+            currentDevice = id;
+            var tabs = document.querySelectorAll('.device-tab');
+            tabs.forEach(function(t, i) {
+                t.classList.toggle('active', i === id);
+            });
+        }
+
+        function sendCmd(device, action, value) {
+            var body = {action: action, device: currentDevice};
+            if (value !== undefined) body.value = value;
+
+            fetch('/api/' + device, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            })
+            .then(function(r) {
+                if (!r.ok) return r.json().then(function(e){throw new Error(e.message||'Failed');});
+                showToast('Sent!', 'success');
+            })
+            .catch(function(e) { showToast(e.message, 'error'); });
+        }
+
+        function sendTimer(duration) {
+            fetch('/api/learn/test', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({command: 'timer_' + duration, device: currentDevice})
+            })
+            .then(function(r) {
+                if (!r.ok) throw new Error('Failed');
+                showToast('Timer sent!', 'success');
+            })
+            .catch(function(e) { showToast(e.message, 'error'); });
+        }
+    </script>
+</body>
+</html>

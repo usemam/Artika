@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artika Bridge - Setup</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/">Control</a>
+        <a href="/setup" class="active">Setup</a>
+        <a href="/ota">Update</a>
+    </nav>
+
+    <main>
+        <h1>Remote Learning</h1>
+        <p class="subtitle">Teach the bridge your remote's buttons. Select the room, click "Learn", then press the matching button on your Artika remote.</p>
+
+        <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+        <!-- Device Tabs -->
+        <div class="device-tabs">
+            <button class="device-tab active" onclick="selectDevice(0)">Bedroom</button>
+            <button class="device-tab" onclick="selectDevice(1)">Living Room</button>
+        </div>
+
+        <!-- Learning Modal -->
+        <div id="learn-modal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-icon">&#128225;</div>
+                <h3 id="modal-title">Press the remote button now...</h3>
+                <p id="modal-subtitle">Waiting for signal (10 seconds)</p>
+                <div class="modal-progress">
+                    <div id="modal-progress-bar" class="modal-progress-fill"></div>
+                </div>
+                <button onclick="cancelLearn()" class="btn-cancel-modal">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Fan -->
+        <section class="card">
+            <h2>Fan</h2>
+            <div class="learn-row">
+                <span class="learn-label">Fan ON/OFF</span>
+                <span id="status-fan" class="learn-status">Not learned</span>
+                <button onclick="startLearn('fan')" class="btn-learn">Learn</button>
+                <button onclick="testCode('fan')" class="btn-test hidden" id="test-fan">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Speed LOW</span>
+                <span id="status-low" class="learn-status">Not learned</span>
+                <button onclick="startLearn('low')" class="btn-learn">Learn</button>
+                <button onclick="testCode('low')" class="btn-test hidden" id="test-low">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Speed MED</span>
+                <span id="status-med" class="learn-status">Not learned</span>
+                <button onclick="startLearn('med')" class="btn-learn">Learn</button>
+                <button onclick="testCode('med')" class="btn-test hidden" id="test-med">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Speed HIGH</span>
+                <span id="status-high" class="learn-status">Not learned</span>
+                <button onclick="startLearn('high')" class="btn-learn">Learn</button>
+                <button onclick="testCode('high')" class="btn-test hidden" id="test-high">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Direction (FWR/REV)</span>
+                <span id="status-reverse" class="learn-status">Not learned</span>
+                <button onclick="startLearn('reverse')" class="btn-learn">Learn</button>
+                <button onclick="testCode('reverse')" class="btn-test hidden" id="test-reverse">Test</button>
+            </div>
+        </section>
+
+        <!-- Light -->
+        <section class="card">
+            <h2>Light</h2>
+            <div class="learn-row">
+                <span class="learn-label">Light ON/OFF</span>
+                <span id="status-light" class="learn-status">Not learned</span>
+                <button onclick="startLearn('light')" class="btn-learn">Learn</button>
+                <button onclick="testCode('light')" class="btn-test hidden" id="test-light">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Dimmer &#9728; (brighter)</span>
+                <span id="status-dimmer_up" class="learn-status">Not learned</span>
+                <button onclick="startLearn('dimmer_up')" class="btn-learn">Learn</button>
+                <button onclick="testCode('dimmer_up')" class="btn-test hidden" id="test-dimmer_up">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Dimmer &#9728; (dimmer)</span>
+                <span id="status-dimmer_down" class="learn-status">Not learned</span>
+                <button onclick="startLearn('dimmer_down')" class="btn-learn">Learn</button>
+                <button onclick="testCode('dimmer_down')" class="btn-test hidden" id="test-dimmer_down">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">CCT COOL</span>
+                <span id="status-cct_cool" class="learn-status">Not learned</span>
+                <button onclick="startLearn('cct_cool')" class="btn-learn">Learn</button>
+                <button onclick="testCode('cct_cool')" class="btn-test hidden" id="test-cct_cool">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">CCT WARM</span>
+                <span id="status-cct_warm" class="learn-status">Not learned</span>
+                <button onclick="startLearn('cct_warm')" class="btn-learn">Learn</button>
+                <button onclick="testCode('cct_warm')" class="btn-test hidden" id="test-cct_warm">Test</button>
+            </div>
+        </section>
+
+        <!-- Timer -->
+        <section class="card">
+            <h2>Timer</h2>
+            <div class="learn-row">
+                <span class="learn-label">Timer 1H</span>
+                <span id="status-timer_1h" class="learn-status">Not learned</span>
+                <button onclick="startLearn('timer_1h')" class="btn-learn">Learn</button>
+                <button onclick="testCode('timer_1h')" class="btn-test hidden" id="test-timer_1h">Test</button>
+            </div>
+            <div class="learn-row">
+                <span class="learn-label">Timer 4H</span>
+                <span id="status-timer_4h" class="learn-status">Not learned</span>
+                <button onclick="startLearn('timer_4h')" class="btn-learn">Learn</button>
+                <button onclick="testCode('timer_4h')" class="btn-test hidden" id="test-timer_4h">Test</button>
+            </div>
+        </section>
+
+        <!-- Instructions -->
+        <section class="card">
+            <h2>How it works</h2>
+            <ol class="setup-steps">
+                <li>Select the <strong>room tab</strong> above (Bedroom or Living Room)</li>
+                <li>Click <strong>Learn</strong> next to the button you want to teach</li>
+                <li>A popup appears — press the <strong>matching button on your remote</strong></li>
+                <li>The bridge captures the signal and shows &#10003;</li>
+                <li>Click <strong>Test</strong> to verify the fan/light responds</li>
+                <li>Repeat for each button, then switch to the other room</li>
+            </ol>
+            <p class="note">Each room needs its own set of codes learned from its own remote.</p>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script>
+        var currentDevice = 0;
+        var learnTimer = null;
+        var learnPollTimer = null;
+
+        function selectDevice(id) {
+            currentDevice = id;
+            var tabs = document.querySelectorAll('.device-tab');
+            tabs.forEach(function(t, i) {
+                t.classList.toggle('active', i === id);
+            });
+            loadLearnedStatus();
+        }
+
+        function loadLearnedStatus() {
+            // Reset all statuses
+            var statuses = document.querySelectorAll('.learn-status');
+            statuses.forEach(function(s) { s.textContent = 'Not learned'; s.classList.remove('learned'); });
+            var tests = document.querySelectorAll('.btn-test');
+            tests.forEach(function(t) { t.classList.add('hidden'); });
+
+            fetch('/api/learn/status?device=' + currentDevice)
+                .then(function(r){return r.json();})
+                .then(function(d) {
+                    if (d.learned) d.learned.forEach(function(n) {
+                        var s = document.getElementById('status-' + n);
+                        var t = document.getElementById('test-' + n);
+                        if (s) { s.textContent = '\u2713 Learned'; s.classList.add('learned'); }
+                        if (t) t.classList.remove('hidden');
+                    });
+                }).catch(function(){});
+        }
+
+        function startLearn(name) {
+            document.getElementById('learn-modal').classList.remove('hidden');
+            document.getElementById('modal-title').textContent = 'Press "' + name.replace('_',' ') + '" on your remote...';
+            document.getElementById('modal-subtitle').textContent = 'Waiting for signal (10 seconds)';
+            document.getElementById('modal-progress-bar').style.width = '0%';
+
+            fetch('/api/learn', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({command: name, device: currentDevice})
+            });
+
+            var startTime = Date.now();
+            learnTimer = setInterval(function() {
+                var pct = Math.min(100, ((Date.now() - startTime) / 10000) * 100);
+                document.getElementById('modal-progress-bar').style.width = pct + '%';
+                if (pct >= 100) clearInterval(learnTimer);
+            }, 100);
+
+            learnPollTimer = setInterval(function() {
+                fetch('/api/learn/status?device=' + currentDevice)
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (d.state === 'done') { clearInterval(learnPollTimer); clearInterval(learnTimer); learnDone(name, d); }
+                        else if (d.state === 'failed') { clearInterval(learnPollTimer); clearInterval(learnTimer); learnFail(name); }
+                    }).catch(function(){});
+            }, 500);
+        }
+
+        function cancelLearn() {
+            clearInterval(learnTimer); clearInterval(learnPollTimer);
+            document.getElementById('learn-modal').classList.add('hidden');
+            fetch('/api/learn/cancel', {method:'POST'});
+        }
+
+        function learnDone(name, data) {
+            document.getElementById('learn-modal').classList.add('hidden');
+            var s = document.getElementById('status-' + name);
+            var t = document.getElementById('test-' + name);
+            if (s) { s.textContent = '\u2713 Learned'; s.classList.add('learned'); }
+            if (t) t.classList.remove('hidden');
+            showToast('Learned "' + name.replace('_',' ') + '"!', 'success');
+        }
+
+        function learnFail(name) {
+            document.getElementById('learn-modal').classList.add('hidden');
+            showToast('Failed \u2014 try pressing closer to antenna', 'error');
+        }
+
+        function testCode(name) {
+            // Map button names to the correct API endpoint and action
+            var apiMap = {
+                'fan': {endpoint: 'fan', action: 'on'},
+                'low': {endpoint: 'fan', action: 'speed', value: 1},
+                'med': {endpoint: 'fan', action: 'speed', value: 2},
+                'high': {endpoint: 'fan', action: 'speed', value: 3},
+                'reverse': {endpoint: 'fan', action: 'reverse'},
+                'light': {endpoint: 'light', action: 'on'},
+                'dimmer_up': {endpoint: 'light', action: 'dimmer_up'},
+                'dimmer_down': {endpoint: 'light', action: 'dimmer_down'},
+                'cct_cool': {endpoint: 'light', action: 'cool'},
+                'cct_warm': {endpoint: 'light', action: 'warm'},
+                'timer_1h': {endpoint: 'fan', action: 'on'},
+                'timer_4h': {endpoint: 'fan', action: 'on'}
+            };
+
+            var m = apiMap[name];
+            if (!m) { showToast('Unknown button: ' + name, 'error'); return; }
+
+            var body = {action: m.action, device: currentDevice};
+            if (m.value !== undefined) body.value = m.value;
+
+            fetch('/api/' + m.endpoint, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            })
+            .then(function(r) {
+                if (!r.ok) return r.json().then(function(e){throw new Error(e.message||'Failed');});
+                showToast('Sent! Did it respond?', 'success');
+            })
+            .catch(function(e) { showToast(e.message, 'error'); });
+        }
+
+        // Load status on page load
+        loadLearnedStatus();
+    </script>
+</body>
+</html>
