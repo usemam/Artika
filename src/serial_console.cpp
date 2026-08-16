@@ -37,6 +37,7 @@ void SerialConsole::loop() {
 
         // End of line — process the buffered command
         if (c == '\n' || c == '\r') {
+            Serial.println();  // Echo newline
             if (bufferPos_ > 0) {
                 buffer_[bufferPos_] = '\0';
                 processCommand(buffer_);
@@ -45,9 +46,20 @@ void SerialConsole::loop() {
             continue;
         }
 
-        // Accumulate characters (ignore overflow)
-        if (bufferPos_ < BUFFER_SIZE - 1) {
+        // Handle backspace/delete
+        if (c == '\b' || c == 127) {
+            if (bufferPos_ > 0) {
+                bufferPos_--;
+                // Erase character on terminal: backspace, space, backspace
+                Serial.print("\b \b");
+            }
+            continue;
+        }
+
+        // Accumulate printable characters
+        if (bufferPos_ < BUFFER_SIZE - 1 && c >= 32) {
             buffer_[bufferPos_++] = c;
+            Serial.print(c);  // Echo the character
         }
     }
 }

@@ -182,18 +182,23 @@ void loop() {
     // 1. WiFi handling — retry connection if in AP fallback mode
     static uint32_t lastWifiRetry = 0;
     if (wifiManager.isAPMode()) {
-        // Retry saved WiFi every 60 seconds while in AP mode
-        if (millis() - lastWifiRetry >= 60000) {
+        // Retry saved WiFi every 30 seconds while in AP mode
+        if (millis() - lastWifiRetry >= 30000) {
             lastWifiRetry = millis();
             WiFiConfig wifiConfig = {};
             if (configStore.loadWiFiConfig(wifiConfig) && strlen(wifiConfig.ssid) > 0) {
                 Serial.printf("[WiFi] Retrying connection to %s...\n", wifiConfig.ssid);
+
+                // Disconnect any stale connection attempt before retrying
+                WiFi.disconnect(true);
+                delay(100);
+
                 WiFi.mode(WIFI_AP_STA);  // Both AP and STA simultaneously
                 WiFi.begin(wifiConfig.ssid, wifiConfig.password);
 
-                // Quick check (3 seconds — don't block long)
+                // Wait up to 10 seconds for connection
                 uint32_t start = millis();
-                while (WiFi.status() != WL_CONNECTED && (millis() - start < 3000)) {
+                while (WiFi.status() != WL_CONNECTED && (millis() - start < 10000)) {
                     delay(100);
                 }
 
@@ -201,6 +206,13 @@ void loop() {
                     Serial.printf("[WiFi] Reconnected! IP: %s — disabling AP mode\n",
                                   WiFi.localIP().toString().c_str());
                     WiFi.mode(WIFI_STA);  // Drop AP, keep STA
+                } else {
+                    // Clean up failed attempt so next retry starts fresh
+                    Serial.printf("[WiFi] Failed (status=%d). Will retry in 30s.\n", WiFi.status());
+                    WiFi.disconnect(true);
+                    delay(100);
+                    WiFi.mode(WIFI_AP);
+                    WiFi.softAP("ArtikaBridge-Setup");
                 }
             }
         }
