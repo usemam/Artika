@@ -199,6 +199,15 @@ void RESTHandler::begin(AsyncWebServer& server) {
         request->send(200, "application/json", "{\"success\":true}");
     });
 
+    // POST /api/learn/delete — delete a stored code
+    server.on("/api/learn/delete", HTTP_POST, [](AsyncWebServerRequest* request) {
+    }, nullptr, [this](AsyncWebServerRequest* request, uint8_t* data, size_t len,
+                       size_t index, size_t total) {
+        if (index + len == total) {
+            handleLearnDelete(request, data, total);
+        }
+    });
+
     // Catch-all for unknown routes — return 404
     server.onNotFound([this](AsyncWebServerRequest* request) {
         if (request->url().startsWith("/api/")) {
@@ -873,6 +882,50 @@ void RESTHandler::handleLearnTest(AsyncWebServerRequest* request, uint8_t* data,
     // Use same path as Control page (which works!)
     pendingTxCmd = (int8_t)acmd;
     pendingTxDevice = deviceId;
+
+    JsonDocument resp;
+    resp["success"] = true;
+    String response;
+    serializeJson(resp, response);
+    request->send(200, "application/json", response);
+}
+
+void RESTHandler::handleLearnDelete(AsyncWebServerRequest* request, uint8_t* data, size_t len) {
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, data, len);
+    if (err || !doc["command"].is<const char*>()) {
+        sendError(request, 400, "Missing 'command' field");
+        return;
+    }
+
+    String cmd = doc["command"].as<String>();
+    uint8_t deviceId = doc["device"].is<unsigned int>() ? doc["device"].as<uint8_t>() : 0;
+    if (deviceId >= NUM_ACTIVE_DEVICES) deviceId = 0;
+
+    // Map command name to ArtikaCommand(s) — same as learn
+    ArtikaCommand acmd = CMD_MAX;
+    ArtikaCommand acmd2 = CMD_MAX;
+    if (cmd == "fan") { acmd = CMD_FAN_ON; acmd2 = CMD_FAN_OFF; }
+    else if (cmd == "light") { acmd = CMD_LIGHT_ON; acmd2 = CMD_LIGHT_OFF; }
+    else if (cmd == "low") { acmd = CMD_SPEED_LOW; acmd2 = CMD_SPEED1; }
+    else if (cmd == "med") { acmd = CMD_SPEED_MED; acmd2 = CMD_SPEED2; }
+    else if (cmd == "high") { acmd = CMD_SPEED_HIGH; acmd2 = CMD_SPEED3; }
+    else if (cmd == "reverse") acmd = CMD_REVERSE;
+    else if (cmd == "dimmer_up") acmd = CMD_DIMMER_UP;
+    else if (cmd == "dimmer_down") acmd = CMD_DIMMER_DOWN;
+    else if (cmd == "cct_cool") acmd = CMD_CCT_COOL;
+    else if (cmd == "cct_warm") acmd = CMD_CCT_WARM;
+    else if (cmd == "timer_1h") acmd = CMD_TIMER_1H;
+    else if (cmd == "timer_4h") acmd = CMD_TIMER_4H;
+
+    if (acmd == CMD_MAX) {
+        sendError(request, 400, "Unknown command");
+        return;
+    }
+
+    // Clear the stored code(s) from artikaCodes
+    artikaCodes.clear(deviceId, acmd);
+    if (acmd2 != CMD_MAX) artikaCodes.clear(deviceId, acmd2);
 
     JsonDocument resp;
     resp["success"] = true;

@@ -209,6 +209,30 @@ uint32_t ArtikaCodeSender::getCode(uint8_t deviceId, ArtikaCommand cmd) const {
     return codes_[deviceId][cmd].code;
 }
 
+void ArtikaCodeSender::clear(uint8_t deviceId, ArtikaCommand cmd) {
+    if (deviceId >= MAX_DEVICES || cmd >= CMD_MAX) return;
+
+    // Zero out the stored code
+    memset(&codes_[deviceId][cmd], 0, sizeof(StoredCode));
+
+    // Remove from NVS
+    Preferences prefs;
+    if (!prefs.begin("artika_codes", false)) return;
+
+    char key[20];
+    snprintf(key, sizeof(key), "d%d_cmd%d_code", deviceId, (int)cmd);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "d%d_cmd%d_bits", deviceId, (int)cmd);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "d%d_cmd%d_plen", deviceId, (int)cmd);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "d%d_cmd%d_raw", deviceId, (int)cmd);
+    prefs.remove(key);
+
+    prefs.end();
+    Serial.printf("[Codes] Deleted d%d cmd%d\n", deviceId, (int)cmd);
+}
+
 void ArtikaCodeSender::configureTx() {
     // Exact same sequence as working sendraw command
     ELECHOUSE_cc1101.setSidle();

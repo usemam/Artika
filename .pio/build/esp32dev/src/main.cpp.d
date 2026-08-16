@@ -198,9 +198,8 @@
  include/config_store.h include/models.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/libraries/Preferences/src/Preferences.h \
  include/wifi_manager.h include/radio_controller.h \
- include/sniffer_engine.h include/payload_codec.h \
- include/command_dispatcher.h include/state_manager.h \
- include/mqtt_client.h \
+ include/sniffer_engine.h include/command_dispatcher.h \
+ include/state_manager.h include/mqtt_client.h \
  .pio/libdeps/esp32dev/PubSubClient/src/PubSubClient.h \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson.h \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson.hpp \
@@ -215,7 +214,7 @@
  .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebHandlerImpl.h \
  .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebResponseImpl.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/StreamString.h \
- include/webui_server.h include/ota_handler.h include/pairing_handler.h \
- include/serial_console.h include/alexa_handler.h include/artika_codes.h \
+ include/webui_server.h include/ota_handler.h include/serial_console.h \
+ include/alexa_handler.h include/artika_codes.h \
  .pio/libdeps/esp32dev/SmartRC-CC1101-Driver-Lib/ELECHOUSE_CC1101_SRC_DRV.h \
  include/artika_protocol.h

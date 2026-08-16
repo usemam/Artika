@@ -1,7 +1,6 @@
 #pragma once
 
 #include "models.h"
-#include "payload_codec.h"
 #include "state_manager.h"
 #include <stdint.h>
 
@@ -57,7 +56,7 @@ private:
  */
 class CommandDispatcher {
 public:
-    CommandDispatcher(RadioInterface& radio, PayloadCodec& codec, StateManager& state);
+    CommandDispatcher(RadioInterface& radio, StateManager& state);
 
     // Execute a fan/light command from any source
     CommandResult execute(const FanCommand& cmd, CommandSource source);
@@ -67,9 +66,6 @@ public:
 
 private:
     RadioInterface& radio_;
-    PayloadCodec& codec_;
     StateManager& state_;
     StateChangeCallback callback_ = nullptr;
-    uint8_t maxRetries_ = 3;
-    uint16_t ackTimeoutMs_ = 10;
 };

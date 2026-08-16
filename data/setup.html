@@ -10,6 +10,7 @@
     <nav aria-label="Main navigation">
         <a href="/">Control</a>
         <a href="/setup" class="active">Setup</a>
+        <a href="/config">Config</a>
         <a href="/ota">Update</a>
     </nav>
 
@@ -46,30 +47,35 @@
                 <span id="status-fan" class="learn-status">Not learned</span>
                 <button onclick="startLearn('fan')" class="btn-learn">Learn</button>
                 <button onclick="testCode('fan')" class="btn-test hidden" id="test-fan">Test</button>
+                <button onclick="deleteCode('fan')" class="btn-delete hidden" id="del-fan">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Speed LOW</span>
                 <span id="status-low" class="learn-status">Not learned</span>
                 <button onclick="startLearn('low')" class="btn-learn">Learn</button>
                 <button onclick="testCode('low')" class="btn-test hidden" id="test-low">Test</button>
+                <button onclick="deleteCode('low')" class="btn-delete hidden" id="del-low">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Speed MED</span>
                 <span id="status-med" class="learn-status">Not learned</span>
                 <button onclick="startLearn('med')" class="btn-learn">Learn</button>
                 <button onclick="testCode('med')" class="btn-test hidden" id="test-med">Test</button>
+                <button onclick="deleteCode('med')" class="btn-delete hidden" id="del-med">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Speed HIGH</span>
                 <span id="status-high" class="learn-status">Not learned</span>
                 <button onclick="startLearn('high')" class="btn-learn">Learn</button>
                 <button onclick="testCode('high')" class="btn-test hidden" id="test-high">Test</button>
+                <button onclick="deleteCode('high')" class="btn-delete hidden" id="del-high">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Direction (FWR/REV)</span>
                 <span id="status-reverse" class="learn-status">Not learned</span>
                 <button onclick="startLearn('reverse')" class="btn-learn">Learn</button>
                 <button onclick="testCode('reverse')" class="btn-test hidden" id="test-reverse">Test</button>
+                <button onclick="deleteCode('reverse')" class="btn-delete hidden" id="del-reverse">✕</button>
             </div>
         </section>
 
@@ -81,30 +87,35 @@
                 <span id="status-light" class="learn-status">Not learned</span>
                 <button onclick="startLearn('light')" class="btn-learn">Learn</button>
                 <button onclick="testCode('light')" class="btn-test hidden" id="test-light">Test</button>
+                <button onclick="deleteCode('light')" class="btn-delete hidden" id="del-light">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Dimmer &#9728; (brighter)</span>
                 <span id="status-dimmer_up" class="learn-status">Not learned</span>
                 <button onclick="startLearn('dimmer_up')" class="btn-learn">Learn</button>
                 <button onclick="testCode('dimmer_up')" class="btn-test hidden" id="test-dimmer_up">Test</button>
+                <button onclick="deleteCode('dimmer_up')" class="btn-delete hidden" id="del-dimmer_up">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Dimmer &#9728; (dimmer)</span>
                 <span id="status-dimmer_down" class="learn-status">Not learned</span>
                 <button onclick="startLearn('dimmer_down')" class="btn-learn">Learn</button>
                 <button onclick="testCode('dimmer_down')" class="btn-test hidden" id="test-dimmer_down">Test</button>
+                <button onclick="deleteCode('dimmer_down')" class="btn-delete hidden" id="del-dimmer_down">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">CCT COOL</span>
                 <span id="status-cct_cool" class="learn-status">Not learned</span>
                 <button onclick="startLearn('cct_cool')" class="btn-learn">Learn</button>
                 <button onclick="testCode('cct_cool')" class="btn-test hidden" id="test-cct_cool">Test</button>
+                <button onclick="deleteCode('cct_cool')" class="btn-delete hidden" id="del-cct_cool">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">CCT WARM</span>
                 <span id="status-cct_warm" class="learn-status">Not learned</span>
                 <button onclick="startLearn('cct_warm')" class="btn-learn">Learn</button>
                 <button onclick="testCode('cct_warm')" class="btn-test hidden" id="test-cct_warm">Test</button>
+                <button onclick="deleteCode('cct_warm')" class="btn-delete hidden" id="del-cct_warm">✕</button>
             </div>
         </section>
 
@@ -116,12 +127,14 @@
                 <span id="status-timer_1h" class="learn-status">Not learned</span>
                 <button onclick="startLearn('timer_1h')" class="btn-learn">Learn</button>
                 <button onclick="testCode('timer_1h')" class="btn-test hidden" id="test-timer_1h">Test</button>
+                <button onclick="deleteCode('timer_1h')" class="btn-delete hidden" id="del-timer_1h">✕</button>
             </div>
             <div class="learn-row">
                 <span class="learn-label">Timer 4H</span>
                 <span id="status-timer_4h" class="learn-status">Not learned</span>
                 <button onclick="startLearn('timer_4h')" class="btn-learn">Learn</button>
                 <button onclick="testCode('timer_4h')" class="btn-test hidden" id="test-timer_4h">Test</button>
+                <button onclick="deleteCode('timer_4h')" class="btn-delete hidden" id="del-timer_4h">✕</button>
             </div>
         </section>
 
@@ -161,6 +174,8 @@
             statuses.forEach(function(s) { s.textContent = 'Not learned'; s.classList.remove('learned'); });
             var tests = document.querySelectorAll('.btn-test');
             tests.forEach(function(t) { t.classList.add('hidden'); });
+            var deletes = document.querySelectorAll('.btn-delete');
+            deletes.forEach(function(d) { d.classList.add('hidden'); });
 
             fetch('/api/learn/status?device=' + currentDevice)
                 .then(function(r){return r.json();})
@@ -168,8 +183,10 @@
                     if (d.learned) d.learned.forEach(function(n) {
                         var s = document.getElementById('status-' + n);
                         var t = document.getElementById('test-' + n);
+                        var dl = document.getElementById('del-' + n);
                         if (s) { s.textContent = '\u2713 Learned'; s.classList.add('learned'); }
                         if (t) t.classList.remove('hidden');
+                        if (dl) dl.classList.remove('hidden');
                     });
                 }).catch(function(){});
         }
@@ -213,14 +230,38 @@
             document.getElementById('learn-modal').classList.add('hidden');
             var s = document.getElementById('status-' + name);
             var t = document.getElementById('test-' + name);
+            var dl = document.getElementById('del-' + name);
             if (s) { s.textContent = '\u2713 Learned'; s.classList.add('learned'); }
             if (t) t.classList.remove('hidden');
+            if (dl) dl.classList.remove('hidden');
             showToast('Learned "' + name.replace('_',' ') + '"!', 'success');
         }
 
         function learnFail(name) {
             document.getElementById('learn-modal').classList.add('hidden');
             showToast('Failed \u2014 try pressing closer to antenna', 'error');
+        }
+
+        function deleteCode(name) {
+            if (!confirm('Delete the stored code for "' + name.replace('_',' ') + '"?')) return;
+
+            fetch('/api/learn/delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({command: name, device: currentDevice})
+            }).then(function(r){return r.json();}).then(function(d) {
+                if (d.success) {
+                    var s = document.getElementById('status-' + name);
+                    var t = document.getElementById('test-' + name);
+                    var dl = document.getElementById('del-' + name);
+                    if (s) { s.textContent = 'Not learned'; s.classList.remove('learned'); }
+                    if (t) t.classList.add('hidden');
+                    if (dl) dl.classList.add('hidden');
+                    showToast('Deleted "' + name.replace('_',' ') + '"', 'success');
+                } else {
+                    showToast('Delete failed', 'error');
+                }
+            }).catch(function(e) { showToast('Error: ' + e.message, 'error'); });
         }
 
         function testCode(name) {

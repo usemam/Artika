@@ -9,14 +9,12 @@
 #include "wifi_manager.h"
 #include "radio_controller.h"
 #include "sniffer_engine.h"
-#include "payload_codec.h"
 #include "command_dispatcher.h"
 #include "state_manager.h"
 #include "mqtt_client.h"
 #include "rest_handler.h"
 #include "webui_server.h"
 #include "ota_handler.h"
-#include "pairing_handler.h"
 #include "serial_console.h"
 #include "alexa_handler.h"
 #include "artika_codes.h"
@@ -30,17 +28,15 @@ static constexpr uint8_t RF_CSN_PIN  = 15;  // CC1101 CSN (try GPIO15 — GPIO5 
 static ConfigStore configStore;
 static WiFiManager wifiManager;
 RadioController radioController;  // Non-static: used by rest_handler for learning
-static PayloadCodec payloadCodec;
 static StateManager stateManager;
 static SnifferEngine snifferEngine(radioController);
 static RadioControllerAdapter radioAdapter(radioController);
-static CommandDispatcher commandDispatcher(radioAdapter, payloadCodec, stateManager);
+static CommandDispatcher commandDispatcher(radioAdapter, stateManager);
 static MQTTClient mqttClient;
 static RESTHandler restHandler(commandDispatcher, stateManager, configStore);
 static WebUIServer webUIServer;
 static OTAHandler otaHandler;
-static PairingHandler pairingHandler(radioController, configStore);
-static SerialConsole serialConsole(snifferEngine, pairingHandler, stateManager, wifiManager, radioController);
+static SerialConsole serialConsole(snifferEngine, stateManager, wifiManager, radioController);
 static AlexaHandler alexaHandler(commandDispatcher, stateManager);
 
 static AsyncWebServer server(8080);  // Web UI + REST API on port 8080 (Alexa needs port 80)
@@ -95,21 +91,25 @@ void setup() {
         Serial.printf("[Boot] Connecting to WiFi SSID: %s\n", wifiConfig.ssid);
         wifiManager.begin(wifiConfig);
 
-        // Wait for connection with timeout
+        // Wait for connection with 30 second timeout
         uint32_t wifiStart = millis();
-        while (!wifiManager.isConnected() && (millis() - wifiStart < 10000)) {
+        while (!wifiManager.isConnected() && (millis() - wifiStart < 30000)) {
             delay(100);
         }
 
         if (wifiManager.isConnected()) {
             Serial.printf("[Boot] WiFi connected, IP: %s\n", wifiManager.getIPAddress().c_str());
         } else {
-            Serial.println(F("[Boot] WiFi connection timeout, continuing..."));
+            // Fallback to AP mode so user can update WiFi config
+            Serial.println(F("[Boot] WiFi connection failed — starting AP mode for reconfiguration"));
+            Serial.println(F("[Boot] Will retry WiFi every 60 seconds in background"));
+            wifiManager.beginAP();
+            Serial.printf("[Boot] AP started: ArtikaBridge-Setup, IP: %s\n", wifiManager.getIPAddress().c_str());
         }
     } else {
         Serial.println(F("[Boot] No WiFi config found, starting AP mode"));
         wifiManager.beginAP();
-        Serial.printf("[Boot] AP started, IP: %s\n", wifiManager.getIPAddress().c_str());
+        Serial.printf("[Boot] AP started: ArtikaBridge-Setup, IP: %s\n", wifiManager.getIPAddress().c_str());
     }
 
     // 5. Always initialize radio hardware (needed for scanning even without config)
@@ -179,8 +179,34 @@ void setup() {
 // ─── Loop ────────────────────────────────────────────────────────────────────
 
 void loop() {
-    // 1. WiFi reconnection handling
-    wifiManager.loop();
+    // 1. WiFi handling — retry connection if in AP fallback mode
+    static uint32_t lastWifiRetry = 0;
+    if (wifiManager.isAPMode()) {
+        // Retry saved WiFi every 60 seconds while in AP mode
+        if (millis() - lastWifiRetry >= 60000) {
+            lastWifiRetry = millis();
+            WiFiConfig wifiConfig = {};
+            if (configStore.loadWiFiConfig(wifiConfig) && strlen(wifiConfig.ssid) > 0) {
+                Serial.printf("[WiFi] Retrying connection to %s...\n", wifiConfig.ssid);
+                WiFi.mode(WIFI_AP_STA);  // Both AP and STA simultaneously
+                WiFi.begin(wifiConfig.ssid, wifiConfig.password);
+
+                // Quick check (3 seconds — don't block long)
+                uint32_t start = millis();
+                while (WiFi.status() != WL_CONNECTED && (millis() - start < 3000)) {
+                    delay(100);
+                }
+
+                if (WiFi.status() == WL_CONNECTED) {
+                    Serial.printf("[WiFi] Reconnected! IP: %s — disabling AP mode\n",
+                                  WiFi.localIP().toString().c_str());
+                    WiFi.mode(WIFI_STA);  // Drop AP, keep STA
+                }
+            }
+        }
+    } else {
+        wifiManager.loop();
+    }
 
     // 2. MQTT reconnection and message polling
     if (mqttEnabled) {

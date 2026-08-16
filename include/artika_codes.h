@@ -132,6 +132,11 @@ public:
     uint32_t getCode(ArtikaCommand cmd) const { return getCode(0, cmd); }
 
     /**
+     * Clear (delete) a stored code for a specific device.
+     */
+    void clear(uint8_t deviceId, ArtikaCommand cmd);
+
+    /**
      * Get the tracked state for a device.
      */
     const DeviceFanState& getState(uint8_t deviceId) const;

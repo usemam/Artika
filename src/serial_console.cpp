@@ -20,12 +20,10 @@ static struct {
 } learnedCodes[MAX_LEARNED_CODES] = {};
 
 SerialConsole::SerialConsole(SnifferEngine& sniffer,
-                             PairingHandler& pairing,
                              StateManager& state,
                              WiFiManager& wifi,
                              RadioController& radio)
     : sniffer_(sniffer)
-    , pairing_(pairing)
     , state_(state)
     , wifi_(wifi)
     , radio_(radio)
@@ -89,8 +87,6 @@ void SerialConsole::processCommand(const char* line) {
         cmdStop();
     } else if (strcmp(cmd, "replay") == 0) {
         cmdReplay(args);
-    } else if (strcmp(cmd, "pair") == 0) {
-        cmdPair();
     } else if (strcmp(cmd, "status") == 0) {
         cmdStatus();
     } else if (strcmp(cmd, "rssi") == 0) {
@@ -219,18 +215,6 @@ void SerialConsole::cmdReplay(const char* args) {
         Serial.printf("  ✗ Failed: %s\n", result.errorReason.c_str());
     }
     Serial.println(F(""));
-}
-
-void SerialConsole::cmdPair() {
-    Serial.println(F("[Pair] Starting pairing sequence (30s timeout per attempt)..."));
-    PairingResult result = pairing_.pair();
-
-    if (result.success) {
-        Serial.printf("[Pair] SUCCESS after %d attempt(s)\n", result.attemptsUsed);
-    } else {
-        Serial.printf("[Pair] FAILED after %d attempt(s): %s\n",
-                      result.attemptsUsed, result.errorMessage.c_str());
-    }
 }
 
 void SerialConsole::cmdStatus() {

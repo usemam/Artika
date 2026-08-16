@@ -536,3 +536,18 @@ h1 {
     color: var(--text);
     border-color: var(--text-dim);
 }
+
+/* Delete button */
+.btn-delete {
+    background: transparent;
+    color: var(--error);
+    border: 1px solid var(--error);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.btn-delete:hover {
+    background: rgba(233, 69, 96, 0.2);
+}

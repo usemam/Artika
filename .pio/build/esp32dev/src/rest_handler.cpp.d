@@ -204,8 +204,7 @@
  .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebHandlerImpl.h \
  .pio/libdeps/esp32dev/ESPAsyncWebServer/src/WebResponseImpl.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/StreamString.h \
- include/command_dispatcher.h include/payload_codec.h \
- include/state_manager.h \
+ include/command_dispatcher.h include/state_manager.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/libraries/Preferences/src/Preferences.h \
  include/radio_controller.h include/config_store.h \
  .pio/libdeps/esp32dev/ArduinoJson/src/ArduinoJson.h \

@@ -134,8 +134,7 @@
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_hw_support/include/soc/esp32/spiram.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/io_pin_remap.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h \
- include/command_dispatcher.h include/models.h include/payload_codec.h \
- include/state_manager.h \
+ include/command_dispatcher.h include/models.h include/state_manager.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/libraries/Preferences/src/Preferences.h \
  include/radio_controller.h \
  .pio/libdeps/esp32dev/FauxmoESP/src/fauxmoESP.h \

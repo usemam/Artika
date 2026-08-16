@@ -380,16 +380,25 @@ void RadioController::startRawCapture() {
     rawLastMicros = micros();
     rawCapturing = true;
 
-    // Set CC1101 to RX mode
+    // CRITICAL: Fully reconfigure CC1101 for OOK async serial output on GDO0
+    // This ensures GDO0 outputs demodulated data even if registers were corrupted
+    ELECHOUSE_cc1101.setSidle();
+    ELECHOUSE_cc1101.setMHZ(433.92);
+    ELECHOUSE_cc1101.setModulation(2);      // ASK/OOK
+    ELECHOUSE_cc1101.setSyncMode(0);        // No sync word
+    ELECHOUSE_cc1101.setPktFormat(3);       // Async serial on GDO0
+    ELECHOUSE_cc1101.setLengthConfig(2);    // Infinite length
+    ELECHOUSE_cc1101.setCrc(0);             // No CRC
+    ELECHOUSE_cc1101.setRxBW(325);          // Wide bandwidth
     ELECHOUSE_cc1101.SetRx();
+    delay(10);  // Let RX settle
 
-    // Configure GPIO4 for interrupt capture (suppress errors on repeated calls)
+    // Configure GPIO4 for interrupt capture
     gpio_num_t pin = (gpio_num_t)gdo0Pin_;
     esp_err_t err = gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
-    // OK if ESP_ERR_INVALID_STATE (already installed)
     gpio_set_direction(pin, GPIO_MODE_INPUT);
     gpio_set_intr_type(pin, GPIO_INTR_ANYEDGE);
-    gpio_isr_handler_remove(pin);  // Remove if exists (ignore error)
+    gpio_isr_handler_remove(pin);
     gpio_isr_handler_add(pin, (gpio_isr_t)rawPulseISR, NULL);
     gpio_intr_enable(pin);
 }

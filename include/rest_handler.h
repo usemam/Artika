@@ -102,6 +102,7 @@ private:
     void handleLearnStart(AsyncWebServerRequest* request, uint8_t* data, size_t len);
     void handleLearnStatus(AsyncWebServerRequest* request);
     void handleLearnTest(AsyncWebServerRequest* request, uint8_t* data, size_t len);
+    void handleLearnDelete(AsyncWebServerRequest* request, uint8_t* data, size_t len);
 
     // Learn state
     volatile uint8_t learnState_ = 0;  // 0=idle, 1=learning, 2=done, 3=failed

@@ -135,9 +135,9 @@
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/io_pin_remap.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h \
  include/sniffer_engine.h include/models.h include/radio_controller.h \
- include/pairing_handler.h include/config_store.h \
+ include/state_manager.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/libraries/Preferences/src/Preferences.h \
- include/state_manager.h include/wifi_manager.h \
+ include/wifi_manager.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFi.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/Print.h \
  C:/Users/Samy/.platformio/packages/framework-arduinoespressif32/cores/esp32/IPv6Address.h \

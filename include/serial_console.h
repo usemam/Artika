@@ -4,7 +4,6 @@
 
 #include <Arduino.h>
 #include "sniffer_engine.h"
-#include "pairing_handler.h"
 #include "state_manager.h"
 #include "wifi_manager.h"
 #include "radio_controller.h"
@@ -29,7 +28,6 @@
 class SerialConsole {
 public:
     SerialConsole(SnifferEngine& sniffer,
-                  PairingHandler& pairing,
                   StateManager& state,
                   WiFiManager& wifi,
                   RadioController& radio);
@@ -42,7 +40,6 @@ public:
 
 private:
     SnifferEngine& sniffer_;
-    PairingHandler& pairing_;
     StateManager& state_;
     WiFiManager& wifi_;
     RadioController& radio_;
@@ -65,7 +62,6 @@ private:
     void cmdCapture(const char* args);
     void cmdStop();
     void cmdReplay(const char* args);
-    void cmdPair();
     void cmdStatus();
     void cmdHelp();
 };
