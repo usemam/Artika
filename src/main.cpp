@@ -86,6 +86,11 @@ void setup() {
     stateManager.load();
 
     // 4. Load WiFi config and connect (or start AP mode)
+    // Turn off WiFi modem sleep so web and API requests get prompt replies.
+    // The core re-applies this each time station mode starts, so it also covers
+    // the reconnect paths in loop().
+    WiFi.setSleep(false);
+
     WiFiConfig wifiConfig = {};
     if (configStore.loadWiFiConfig(wifiConfig) && strlen(wifiConfig.ssid) > 0) {
         Serial.printf("[Boot] Connecting to WiFi SSID: %s\n", wifiConfig.ssid);
