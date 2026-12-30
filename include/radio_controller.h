@@ -17,7 +17,7 @@
  *   SCK   → GPIO 18
  *   CSN   → GPIO 27
  *   GDO0  → GPIO 4  (TX/RX data pin)
- *   GDO2  → GPIO 2  (optional, for RX interrupt)
+ *   GDO2  → not connected
  */
 class RadioController {
 public:

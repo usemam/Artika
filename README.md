@@ -18,7 +18,7 @@ This firmware turns an ESP32 + CC1101 transceiver module into a fully-featured f
 
 | Component | Specification |
 |-----------|--------------|
-| MCU | ESP32 DevKit V1 |
+| MCU | ACEBOTT ESP32 Max V1.0 (ESP-WROOM-32, 4 MB flash) |
 | RF Module | CC1101 433 MHz transceiver module |
 | Interface | SPI (VSPI) |
 | Frequency | 433.92 MHz (OOK/ASK modulation) |
