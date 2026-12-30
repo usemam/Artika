@@ -285,11 +285,11 @@ void SerialConsole::cmdDiag() {
     // Basic GPIO test — toggle SPI pins to verify physical connectivity
     Serial.println(F("\n--- SPI Pin Test ---"));
     Serial.println(F("Testing GPIO output on SPI pins..."));
-    Serial.printf("  CSN pin (GPIO15): ");
-    pinMode(15, OUTPUT);
-    digitalWrite(15, LOW);
+    Serial.printf("  CSN pin (GPIO27): ");
+    pinMode(27, OUTPUT);
+    digitalWrite(27, LOW);
     delay(1);
-    digitalWrite(15, HIGH);
+    digitalWrite(27, HIGH);
     Serial.println(F("toggled OK"));
 
     Serial.printf("  SCK pin (GPIO18): ");
@@ -320,13 +320,13 @@ void SerialConsole::cmdDiag() {
     Serial.println(F("\n--- Raw SPI Test ---"));
     SPI.end();
     delay(10);
-    SPI.begin(18, 19, 23, 15);  // SCK, MISO, MOSI, SS
+    SPI.begin(18, 19, 23, 27);  // SCK, MISO, MOSI, SS
     delay(10);
 
     // Pull CSN low, send a read command for CC1101 status register (0x35 | 0xC0 = 0xF5)
     // PARTNUM register at address 0x30 (burst read: 0x30 | 0xC0 = 0xF0)
-    pinMode(15, OUTPUT);
-    digitalWrite(15, LOW);
+    pinMode(27, OUTPUT);
+    digitalWrite(27, LOW);
     delayMicroseconds(10);
 
     // Wait for MISO to go low (CC1101 ready signal)
@@ -348,7 +348,7 @@ void SerialConsole::cmdDiag() {
         uint8_t status = SPI.transfer(0x31 | 0xC0);  // VERSION register
         uint8_t version = SPI.transfer(0x00);
         SPI.endTransaction();
-        digitalWrite(15, HIGH);
+        digitalWrite(27, HIGH);
 
         Serial.printf("  SPI Status byte: 0x%02X\n", status);
         Serial.printf("  CC1101 VERSION register: 0x%02X\n", version);
@@ -359,7 +359,7 @@ void SerialConsole::cmdDiag() {
             Serial.println(F("  Let me try re-initializing..."));
 
             // Try init again
-            ELECHOUSE_cc1101.setSpiPin(18, 19, 23, 15);
+            ELECHOUSE_cc1101.setSpiPin(18, 19, 23, 27);
             ELECHOUSE_cc1101.Init();
             Serial.println(F("  Init called — radio should work now."));
         } else if (version == 0x00 || version == 0xFF) {
@@ -370,7 +370,7 @@ void SerialConsole::cmdDiag() {
             Serial.printf("  Unexpected version 0x%02X — might be a different chip\n", version);
         }
     } else {
-        digitalWrite(15, HIGH);
+        digitalWrite(27, HIGH);
         Serial.println(F("  MISO never went LOW — CC1101 not responding."));
         Serial.println(F("  Either:"));
         Serial.println(F("    - CSN wire not connected to module's CSN pin"));

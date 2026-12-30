@@ -116,6 +116,7 @@ private:
 
     // Helper: send JSON error response
     void sendError(AsyncWebServerRequest* request, int code, const String& message);
+    void sendDeviceState(AsyncWebServerRequest* request, uint8_t deviceId);
 
     // Helper: send device state as JSON response
     void sendStateResponse(AsyncWebServerRequest* request, const DeviceState& state);

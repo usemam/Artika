@@ -59,7 +59,8 @@ void AlexaHandler::begin() {
                     artikaCodes.send(roomId, CMD_FAN_ON);
                 }
                 // If value is set, also set speed
-                if (value > 0) {
+                // (255 = plain "turn on"; Alexa percentages max out at 254)
+                if (value > 0 && value < 255) {
                     uint8_t speed = instance_->percentToSpeed(value);
                     ArtikaCommand speedCmd = (ArtikaCommand)(CMD_SPEED1 + speed - 1);
                     artikaCodes.send(roomId, speedCmd);
@@ -96,10 +97,10 @@ void AlexaHandler::loop() {
 
 uint8_t AlexaHandler::percentToSpeed(uint8_t value) {
     if (value == 0) return 1;
-    uint8_t speed = ((uint16_t)value * 6) / 255;
-    if (speed < 1) speed = 1;
-    if (speed > 6) speed = 6;
-    return speed;
+    // Remote has 3 speeds: up to 33% = low, up to 66% = med, above = high
+    if (value <= 85) return 1;
+    if (value <= 170) return 2;
+    return 3;
 }
 
 uint8_t AlexaHandler::percentToBrightness(uint8_t value) {

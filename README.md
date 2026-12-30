@@ -31,7 +31,7 @@ This firmware turns an ESP32 + CC1101 transceiver module into a fully-featured f
 | MOSI (SI) | GPIO 23 | SPI Data Out |
 | MISO (SO) | GPIO 19 | SPI Data In |
 | SCK | GPIO 18 | SPI Clock |
-| CSN (CS) | GPIO 15 | Chip Select |
+| CSN (CS) | GPIO 27 | Chip Select |
 | GDO0 | GPIO 4 | TX/RX Data |
 | GDO2 | (not connected) | — |
 | VCC | 3.3V | Power |

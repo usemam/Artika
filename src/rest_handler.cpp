@@ -241,9 +241,21 @@ void RESTHandler::handleFanCommand(AsyncWebServerRequest* request, uint8_t* data
 
     // Send via pending TX (executed in main loop, outside async context)
     bool sent = false;
-    if (action == "on" || action == "off") {
-        pendingTxCmd = CMD_FAN_ON;
+    if (action == "assume_on" || action == "assume_off") {
+        // Correct the tracked state without transmitting
+        artikaCodes.assumeFan(deviceId, action == "assume_on");
+        sendDeviceState(request, deviceId);
+        return;
+    }
+    if ((action == "on" && artikaCodes.getState(deviceId).fanOn) ||
+        (action == "off" && !artikaCodes.getState(deviceId).fanOn)) {
+        // Remote code is a toggle: already in the requested state, so don't send
+        sendDeviceState(request, deviceId);
+        return;
+    }
+    if (action == "on" || action == "off" || action == "toggle") {
         pendingTxDevice = deviceId;
+        pendingTxCmd = CMD_FAN_ON;
         sent = artikaCodes.isLearned(deviceId, CMD_FAN_ON);
     } else if (action == "speed" && hasValue) {
         if (value == 1) { pendingTxCmd = CMD_SPEED_LOW; sent = artikaCodes.isLearned(deviceId, CMD_SPEED_LOW); }
@@ -256,7 +268,7 @@ void RESTHandler::handleFanCommand(AsyncWebServerRequest* request, uint8_t* data
         pendingTxDevice = deviceId;
         sent = artikaCodes.isLearned(deviceId, CMD_REVERSE);
     } else {
-        sendError(request, 400, "Invalid action. Use: on, off, speed, reverse");
+        sendError(request, 400, "Invalid action. Use: on, off, toggle, speed, reverse, assume_on, assume_off");
         return;
     }
 
@@ -271,7 +283,7 @@ void RESTHandler::handleFanCommand(AsyncWebServerRequest* request, uint8_t* data
     JsonDocument respDoc;
     JsonObject fan = respDoc["fan"].to<JsonObject>();
     // Predict the state after toggle
-    if (action == "on" || action == "off") {
+    if (action == "on" || action == "off" || action == "toggle") {
         fan["power"] = !st.fanOn ? "on" : "off";  // Will toggle
     } else {
         fan["power"] = st.fanOn ? "on" : "off";
@@ -305,9 +317,21 @@ void RESTHandler::handleLightCommand(AsyncWebServerRequest* request, uint8_t* da
 
     // Send via pending TX (executed in main loop, outside async context)
     bool sent = false;
-    if (action == "on" || action == "off") {
-        pendingTxCmd = CMD_LIGHT_ON;
+    if (action == "assume_on" || action == "assume_off") {
+        // Correct the tracked state without transmitting
+        artikaCodes.assumeLight(deviceId, action == "assume_on");
+        sendDeviceState(request, deviceId);
+        return;
+    }
+    if ((action == "on" && artikaCodes.getState(deviceId).lightOn) ||
+        (action == "off" && !artikaCodes.getState(deviceId).lightOn)) {
+        // Remote code is a toggle: already in the requested state, so don't send
+        sendDeviceState(request, deviceId);
+        return;
+    }
+    if (action == "on" || action == "off" || action == "toggle") {
         pendingTxDevice = deviceId;
+        pendingTxCmd = CMD_LIGHT_ON;
         sent = artikaCodes.isLearned(deviceId, CMD_LIGHT_ON);
     } else if (action == "dimmer_up" || action == "brighter") {
         pendingTxCmd = CMD_DIMMER_UP;
@@ -326,7 +350,7 @@ void RESTHandler::handleLightCommand(AsyncWebServerRequest* request, uint8_t* da
         pendingTxDevice = deviceId;
         sent = artikaCodes.isLearned(deviceId, CMD_CCT_WARM);
     } else {
-        sendError(request, 400, "Invalid action. Use: on, off, dimmer_up, dimmer_down, cool, warm");
+        sendError(request, 400, "Invalid action. Use: on, off, toggle, assume_on, assume_off, dimmer_up, dimmer_down, cool, warm");
         return;
     }
 
@@ -340,7 +364,7 @@ void RESTHandler::handleLightCommand(AsyncWebServerRequest* request, uint8_t* da
     const DeviceFanState& st = artikaCodes.getState(deviceId);
     JsonDocument respDoc;
     JsonObject light = respDoc["light"].to<JsonObject>();
-    if (action == "on" || action == "off") {
+    if (action == "on" || action == "off" || action == "toggle") {
         light["power"] = !st.lightOn ? "on" : "off";  // Will toggle
     } else {
         light["power"] = st.lightOn ? "on" : "off";
@@ -402,17 +426,28 @@ void RESTHandler::handleTimerCommand(AsyncWebServerRequest* request, uint8_t* da
 void RESTHandler::handleStatus(AsyncWebServerRequest* request) {
     DeviceState s = state_.getState();
 
+    // Fan/light state lives in artikaCodes, per device: /api/status?device=N
+    uint8_t deviceId = 0;
+    if (request->hasParam("device")) {
+        int d = request->getParam("device")->value().toInt();
+        if (d < 0 || d >= NUM_ACTIVE_DEVICES) { sendError(request, 400, "Invalid device ID"); return; }
+        deviceId = (uint8_t)d;
+    }
+    const DeviceFanState& st = artikaCodes.getState(deviceId);
+
     JsonDocument doc;
+
+    doc["device"] = deviceId;
 
     // Fan state
     JsonObject fan = doc["fan"].to<JsonObject>();
-    fan["power"] = s.fanOn ? "on" : "off";
-    fan["speed"] = s.fanSpeed;
-    fan["direction"] = s.fanForward ? "forward" : "reverse";
+    fan["power"] = st.fanOn ? "on" : "off";
+    fan["speed"] = st.fanSpeed;
+    fan["direction"] = st.fanForward ? "forward" : "reverse";
 
     // Light state
     JsonObject light = doc["light"].to<JsonObject>();
-    light["power"] = s.lightOn ? "on" : "off";
+    light["power"] = st.lightOn ? "on" : "off";
     light["brightness"] = s.brightness;
 
     // Timer state
@@ -631,6 +666,20 @@ void RESTHandler::handleConfigPost(AsyncWebServerRequest* request, uint8_t* data
 
     String response;
     serializeJson(respDoc, response);
+    request->send(200, "application/json", response);
+}
+
+void RESTHandler::sendDeviceState(AsyncWebServerRequest* request, uint8_t deviceId) {
+    const DeviceFanState& st = artikaCodes.getState(deviceId);
+    JsonDocument doc;
+    doc["device"] = deviceId;
+    doc["fan"]["power"] = st.fanOn ? "on" : "off";
+    doc["fan"]["speed"] = st.fanSpeed;
+    doc["fan"]["direction"] = st.fanForward ? "forward" : "reverse";
+    doc["light"]["power"] = st.lightOn ? "on" : "off";
+
+    String response;
+    serializeJson(doc, response);
     request->send(200, "application/json", response);
 }
 

@@ -141,6 +141,10 @@ public:
      */
     const DeviceFanState& getState(uint8_t deviceId) const;
 
+    /** Correct tracked state without transmitting. */
+    void assumeFan(uint8_t deviceId, bool on) { if (deviceId < MAX_DEVICES) states_[deviceId].fanOn = on; }
+    void assumeLight(uint8_t deviceId, bool on) { if (deviceId < MAX_DEVICES) states_[deviceId].lightOn = on; }
+
     /**
      * Set the GDO0 pin used for TX.
      */

@@ -267,18 +267,18 @@
         function testCode(name) {
             // Map button names to the correct API endpoint and action
             var apiMap = {
-                'fan': {endpoint: 'fan', action: 'on'},
+                'fan': {endpoint: 'fan', action: 'toggle'},
                 'low': {endpoint: 'fan', action: 'speed', value: 1},
                 'med': {endpoint: 'fan', action: 'speed', value: 2},
                 'high': {endpoint: 'fan', action: 'speed', value: 3},
                 'reverse': {endpoint: 'fan', action: 'reverse'},
-                'light': {endpoint: 'light', action: 'on'},
+                'light': {endpoint: 'light', action: 'toggle'},
                 'dimmer_up': {endpoint: 'light', action: 'dimmer_up'},
                 'dimmer_down': {endpoint: 'light', action: 'dimmer_down'},
                 'cct_cool': {endpoint: 'light', action: 'cool'},
                 'cct_warm': {endpoint: 'light', action: 'warm'},
-                'timer_1h': {endpoint: 'fan', action: 'on'},
-                'timer_4h': {endpoint: 'fan', action: 'on'}
+                'timer_1h': {endpoint: 'fan', action: 'toggle'},
+                'timer_4h': {endpoint: 'fan', action: 'toggle'}
             };
 
             var m = apiMap[name];

@@ -22,7 +22,7 @@
 
 // ─── Pin Definitions ─────────────────────────────────────────────────────────
 static constexpr uint8_t RF_GDO0_PIN = 4;   // CC1101 GDO0 (TX/RX data)
-static constexpr uint8_t RF_CSN_PIN  = 15;  // CC1101 CSN (try GPIO15 — GPIO5 pulses at boot)
+static constexpr uint8_t RF_CSN_PIN  = 27;  // CC1101 CSN (ACEBOTT ESP32 Max V1.0 has no GPIO15 header)
 
 // ─── Global Component Instances ──────────────────────────────────────────────
 static ConfigStore configStore;
