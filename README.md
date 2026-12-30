@@ -1,13 +1,13 @@
 # DIY Bond Bridge — Artika Ceiling Fan Controller
 
-A custom ESP32-based device that replaces the Bond Bridge to control Artika ceiling fans (remote model REM-ARTC-3) over 433 MHz RF. Supports multiple fans, Alexa voice control, and a web interface. All communication is strictly local — no cloud services, no internet dependency.
+A custom ESP32-based device that replaces the Bond Bridge to control Artika ceiling fans (remote models REM-ART-1 and REM-ARTC-3) over 433 MHz RF. Supports multiple fans, Alexa voice control, and a web interface. All communication is strictly local — no cloud services, no internet dependency.
 
 ## Overview
 
 This firmware turns an ESP32 + CC1101 transceiver module into a fully-featured fan/light controller with:
 
 - **RF Communication** — Direct 433.92 MHz OOK/ASK control of Artika fan receivers
-- **Multi-Device** — Control multiple fans (Bedroom, Living Room) from one ESP32
+- **Multi-Device** — Control multiple fans (Bedroom, Dining Room) from one ESP32
 - **Alexa Voice Control** — "Alexa, turn on bedroom fan" — works locally, no hub or subscription
 - **Web UI** — Browser-based control panel and setup wizard (responsive, mobile-friendly)
 - **State Tracking** — Alexa and Web UI stay in sync (toggle-aware)
@@ -91,9 +91,16 @@ On first boot, the ESP32 starts an access point: **ArtikaBridge-Setup**. Connect
 
 ### 3. Learn your remote buttons
 
+Each room has its own remote:
+
+| Room | Device | Remote |
+|------|--------|--------|
+| Bedroom | 0 | REM-ART-1 |
+| Dining Room | 1 | REM-ARTC-3 |
+
 Open the Web UI at `http://<device-ip>:8080/setup`:
 
-1. Select the room tab (**Bedroom** or **Living Room**)
+1. Select the room tab (**Bedroom** or **Dining Room**)
 2. Click **Learn** next to "Fan ON/OFF"
 3. Press the fan power button on that room's Artika remote
 4. Wait for ✓, then click **Test** to verify
@@ -105,14 +112,14 @@ Open the Web UI at `http://<device-ip>:8080/setup`:
 After learning, you can control the fans from:
 
 - **Web UI** — `http://<device-ip>:8080/` (select room tab, press buttons)
-- **Alexa** — "Alexa, turn on bedroom fan" / "Alexa, turn off living room light"
+- **Alexa** — "Alexa, turn on bedroom fan" / "Alexa, turn off dining room light"
 - **Serial** — For debugging and advanced commands
 
 ### 5. Pair with Alexa
 
 1. Make sure ESP32 is on the same WiFi as your Echo
 2. Say: "Alexa, discover devices"
-3. Alexa finds 4 devices: **Bedroom Fan**, **Bedroom Light**, **Living Room Fan**, **Living Room Light**
+3. Alexa finds 4 devices: **Bedroom Fan**, **Bedroom Light**, **Dining Room Fan**, **Dining Room Light**
 
 ## Web UI
 
@@ -131,14 +138,14 @@ Access at `http://<device-ip>:8080/`:
 | "Alexa, turn on bedroom fan" | Toggle bedroom fan on |
 | "Alexa, turn off bedroom fan" | Toggle bedroom fan off |
 | "Alexa, set bedroom fan to 50%" | Set speed (maps to Low/Med/High) |
-| "Alexa, turn on living room light" | Toggle living room light on |
-| "Alexa, turn off living room light" | Toggle living room light off |
+| "Alexa, turn on dining room light" | Toggle dining room light on |
+| "Alexa, turn off dining room light" | Toggle dining room light off |
 
 State tracking: Alexa and the Web UI share state. If you turn the fan on from the Web UI, Alexa knows it's on. Saying "turn off" will only send the toggle if it's currently on.
 
 ## Supported Remote Buttons
 
-Based on the Artika REM-ARTC-3 remote:
+Based on the Artika REM-ARTC-3 remote (Dining Room). According to its FCC manual, REM-ART-1 (Bedroom) has the same buttons except CCT COOL and CCT WARM, so leave those two as "Not learned" for the Bedroom:
 
 | Button | Function |
 |--------|----------|
@@ -186,7 +193,7 @@ ESP32 + CC1101 (433 MHz OOK)
   │
   └── ArtikaCodeSender ────── Stores raw pulse timings per device
        ├── Device 0 (Bedroom): fan, light, speeds, dimmer, cct, timer
-       └── Device 1 (Living Room): fan, light, speeds, dimmer, cct, timer
+       └── Device 1 (Dining Room): fan, light, speeds, dimmer, cct, timer
 ```
 
 ## How It Works

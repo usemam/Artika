@@ -25,8 +25,8 @@ void AlexaHandler::begin() {
     // Register 4 devices: Fan and Light for each room
     fauxmo.addDevice("Bedroom Fan");
     fauxmo.addDevice("Bedroom Light");
-    fauxmo.addDevice("Living Room Fan");
-    fauxmo.addDevice("Living Room Light");
+    fauxmo.addDevice("Dining Room Fan");
+    fauxmo.addDevice("Dining Room Light");
 
     fauxmo.onSetState([](unsigned char device_id, const char* device_name,
                          bool state, unsigned char value) {
@@ -44,9 +44,9 @@ void AlexaHandler::begin() {
             roomId = 0; isFan = true;
         } else if (strcmp(device_name, "Bedroom Light") == 0) {
             roomId = 0; isLight = true;
-        } else if (strcmp(device_name, "Living Room Fan") == 0) {
+        } else if (strcmp(device_name, "Dining Room Fan") == 0) {
             roomId = 1; isFan = true;
-        } else if (strcmp(device_name, "Living Room Light") == 0) {
+        } else if (strcmp(device_name, "Dining Room Light") == 0) {
             roomId = 1; isLight = true;
         }
 
@@ -88,7 +88,7 @@ void AlexaHandler::begin() {
         }
     });
 
-    Serial.println(F("[Alexa] Enabled — 4 devices: Bedroom Fan/Light, Living Room Fan/Light"));
+    Serial.println(F("[Alexa] Enabled — 4 devices: Bedroom Fan/Light, Dining Room Fan/Light"));
 }
 
 void AlexaHandler::loop() {

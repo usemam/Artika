@@ -22,7 +22,7 @@
 
 // Device name table
 #define NUM_ACTIVE_DEVICES 2
-static const char* const DEVICE_NAMES[NUM_ACTIVE_DEVICES] = {"Bedroom", "Living Room"};
+static const char* const DEVICE_NAMES[NUM_ACTIVE_DEVICES] = {"Bedroom", "Dining Room"};
 
 // Command slots — matches actual Artika remote buttons
 enum ArtikaCommand : uint8_t {
@@ -81,7 +81,7 @@ public:
 
     /**
      * Send a command for a specific device.
-     * @param deviceId Device index (0 = Bedroom, 1 = Living Room)
+     * @param deviceId Device index (0 = Bedroom, 1 = Dining Room)
      * @param cmd Command slot
      * @return true if code was learned and transmitted
      */
