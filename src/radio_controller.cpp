@@ -44,45 +44,136 @@ RadioController::~RadioController() {
     }
 }
 
+// --- CC1101 detection (raw SPI, bounded waits) ---
+// The library waits for MISO in endless loops, so the chip has to answer
+// reliably here before any library call is made.
+static constexpr uint8_t PIN_SCK  = 18;
+static constexpr uint8_t PIN_MISO = 19;
+static constexpr uint8_t PIN_MOSI = 23;
+static constexpr uint8_t DETECT_ATTEMPTS = 5;
+static constexpr uint8_t VERSION_READS = 5;  // All must match, so a flaky wire fails the attempt
+
+// The CC1101 pulls MISO low when it is ready. Returns false on timeout.
+static bool waitMisoLow() {
+    uint32_t start = millis();
+    while (digitalRead(PIN_MISO) == HIGH) {
+        if (millis() - start >= 20) return false;
+        delayMicroseconds(1);
+    }
+    return true;
+}
+
+// Manual reset, CC1101 datasheet section 19.1.2. Resetting the ESP32 does not
+// reset the CC1101, and CSN floats meanwhile, so the chip can be left in the
+// middle of an SPI transfer or in RX.
+static bool resetCC1101(uint8_t csnPin) {
+    SPI.end();
+    digitalWrite(csnPin, HIGH);  // Set the level before enabling the output
+    pinMode(csnPin, OUTPUT);
+    digitalWrite(csnPin, HIGH);
+    pinMode(PIN_SCK, OUTPUT);
+    digitalWrite(PIN_SCK, HIGH);
+    pinMode(PIN_MOSI, OUTPUT);
+    digitalWrite(PIN_MOSI, LOW);
+    delayMicroseconds(10);
+
+    digitalWrite(csnPin, LOW);
+    delayMicroseconds(10);
+    digitalWrite(csnPin, HIGH);
+    delayMicroseconds(50);  // Datasheet: at least 40 us
+
+    SPI.begin(PIN_SCK, PIN_MISO, PIN_MOSI, csnPin);
+    // With the pull-up, a disconnected MISO reads as "not ready" instead of a random level
+    gpio_pullup_en((gpio_num_t)PIN_MISO);
+    delayMicroseconds(10);
+
+    digitalWrite(csnPin, LOW);
+    bool ok = waitMisoLow();
+    if (ok) {
+        SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+        SPI.transfer(0x30);  // SRES strobe
+        SPI.endTransaction();
+        ok = waitMisoLow();  // Low again once the reset is complete
+    }
+    digitalWrite(csnPin, HIGH);
+    return ok;
+}
+
+// Reads the VERSION register. Returns false if the chip never signals ready.
+static bool readVersion(uint8_t csnPin, uint8_t& version) {
+    digitalWrite(csnPin, LOW);
+    bool ok = waitMisoLow();
+    if (ok) {
+        SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+        SPI.transfer(0x31 | 0xC0);  // VERSION status register (burst bit required)
+        version = SPI.transfer(0x00);
+        SPI.endTransaction();
+    }
+    digitalWrite(csnPin, HIGH);
+    delayMicroseconds(10);
+    return ok;
+}
+
+// One attempt: reset, then several VERSION reads that must all be valid.
+// Logs the reason when it fails.
+static bool detectCC1101(uint8_t csnPin, uint8_t attempt, uint8_t& version) {
+    if (!resetCC1101(csnPin)) {
+        Serial.printf("[Radio] Attempt %u/%u: no ready signal on MISO during reset\n",
+                      attempt, DETECT_ATTEMPTS);
+        return false;
+    }
+    for (uint8_t i = 1; i <= VERSION_READS; i++) {
+        if (!readVersion(csnPin, version)) {
+            Serial.printf("[Radio] Attempt %u/%u: no ready signal on MISO at read %u/%u\n",
+                          attempt, DETECT_ATTEMPTS, i, VERSION_READS);
+            return false;
+        }
+        if (version != 0x14 && version != 0x04) {
+            Serial.printf("[Radio] Attempt %u/%u: VERSION=0x%02X at read %u/%u (expected 0x14)\n",
+                          attempt, DETECT_ATTEMPTS, version, i, VERSION_READS);
+            return false;
+        }
+    }
+    return true;
+}
+
 bool RadioController::begin(uint8_t gdo0Pin, uint8_t csnPin) {
+    // `diag` calls this again at runtime
+    bool wasListening = listening_;
+    if (wasListening) {
+        rcSwitch.disableReceive();
+        listening_ = false;
+    }
+    initialized_ = false;
     gdo0Pin_ = gdo0Pin;
 
-    // Explicitly start SPI bus on ESP32 VSPI pins
-    SPI.begin(18, 19, 23, csnPin);  // SCK, MISO, MOSI, SS
-
     // Set CC1101 SPI pins for the library
-    ELECHOUSE_cc1101.setSpiPin(18, 19, 23, csnPin);  // SCK, MISO, MOSI, CSN
+    ELECHOUSE_cc1101.setSpiPin(PIN_SCK, PIN_MISO, PIN_MOSI, csnPin);
 
     // Give the CC1101 time to power up
     delay(100);
 
-    // Verify CC1101 by reading VERSION register directly via raw SPI
-    // (the library's getCC1101() has a bug that fails on some ESP32 boards)
-    pinMode(csnPin, OUTPUT);
-    digitalWrite(csnPin, LOW);
-    delayMicroseconds(10);
-
-    // Wait for MISO ready
-    uint32_t waitStart = millis();
-    while (digitalRead(19) == HIGH && (millis() - waitStart) < 100) {
-        delayMicroseconds(1);
+    uint8_t version = 0;
+    uint8_t attempt = 1;
+    while (!detectCC1101(csnPin, attempt, version)) {
+        if (attempt == DETECT_ATTEMPTS) {
+            Serial.printf("[Radio] CC1101 not found after %u attempts\n", DETECT_ATTEMPTS);
+            return false;
+        }
+        attempt++;
+        delay(50);
     }
 
-    SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
-    SPI.transfer(0x31 | 0xC0);  // Read VERSION register (burst)
-    uint8_t version = SPI.transfer(0x00);
-    SPI.endTransaction();
-    digitalWrite(csnPin, HIGH);
-
-    if (version != 0x14 && version != 0x04) {
-        Serial.printf("[Radio] CC1101 not found! VERSION=0x%02X (expected 0x14)\n", version);
-        initialized_ = false;
-        return false;
+    Serial.printf("[Radio] CC1101 detected (VERSION=0x%02X) on attempt %u/%u\n",
+                  version, attempt, DETECT_ATTEMPTS);
+    if (attempt > 1) {
+        Serial.println(F("[Radio] WARNING: earlier attempts failed. If this repeats, check the wires for a loose contact."));
     }
-
-    Serial.printf("[Radio] CC1101 detected (VERSION=0x%02X)\n", version);
 
     // Now call the library's Init (skip its broken getCC1101 check)
+    // Release the bus first: the library sets the pins with pinMode(), which disconnects
+    // SCK and MOSI from an SPI bus that is already open, so its first writes would be lost.
+    SPI.end();
     ELECHOUSE_cc1101.Init();
 
     // Configure for 433.92 MHz ASK/OOK (confirmed from FCC report for REM-ARTC-2)
@@ -102,6 +193,7 @@ bool RadioController::begin(uint8_t gdo0Pin, uint8_t csnPin) {
 
     initialized_ = true;
     Serial.printf("[Radio] CC1101 initialized at %.2f MHz (ASK/OOK per FCC report)\n", frequency_);
+    if (wasListening) startListening();
     return true;
 }
 

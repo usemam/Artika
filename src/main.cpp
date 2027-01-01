@@ -117,6 +117,9 @@ void setup() {
         Serial.printf("[Boot] AP started: ArtikaBridge-Setup, IP: %s\n", wifiManager.getIPAddress().c_str());
     }
 
+    // Load learned codes from NVS, even without a radio: `diag` can bring it up later
+    artikaCodes.loadFromNVS();
+
     // 5. Always initialize radio hardware (needed for scanning even without config)
     Serial.println(F("[Boot] Initializing CC1101 radio..."));
     if (radioController.begin(RF_GDO0_PIN, RF_CSN_PIN)) {
@@ -125,9 +128,6 @@ void setup() {
         radioController.setAutoRetry(0, 10);  // No delay, 10 repeats per transmission
         radioInitialized = true;
         Serial.println(F("[Boot] Radio initialized at 433.92 MHz (CC1101 OOK)"));
-
-        // Load learned codes from NVS
-        artikaCodes.loadFromNVS();
 
         // Load saved RF config if available (for paired address/codes)
         RFConfig rfConfig = {};

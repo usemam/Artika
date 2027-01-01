@@ -355,13 +355,6 @@ void SerialConsole::cmdDiag() {
 
         if (version == 0x14 || version == 0x04) {
             Serial.println(F("  *** CC1101 DETECTED via raw SPI! ***"));
-            Serial.println(F("  The library's getCC1101() might have a bug."));
-            Serial.println(F("  Let me try re-initializing..."));
-
-            // Try init again
-            ELECHOUSE_cc1101.setSpiPin(18, 19, 23, 27);
-            ELECHOUSE_cc1101.Init();
-            Serial.println(F("  Init called — radio should work now."));
         } else if (version == 0x00 || version == 0xFF) {
             Serial.println(F("  Got 0x00 or 0xFF — SPI bus not communicating."));
             Serial.println(F("  Check: are wires firmly pushed into breadboard?"));
@@ -379,10 +372,15 @@ void SerialConsole::cmdDiag() {
         Serial.println(F("    - Breadboard contact issue"));
     }
 
+    // The tests above disturb the radio, so reset it and restore the 433.92 MHz OOK settings
+    Serial.println(F("\n--- Re-initializing radio ---"));
+    bool ok = radio_.begin(4, 27);  // GDO0, CSN
+
     Serial.println(F("\n--- Summary ---"));
+    Serial.printf("Radio ready: %s\n", ok ? "YES" : "NO");
     Serial.println(F("If MISO never went LOW: physical wiring problem"));
-    Serial.println(F("If version=0x14: library bug, try power cycling the module"));
     Serial.println(F("If version=0x00/0xFF: SPI lines swapped or disconnected"));
+    Serial.println(F("If results change between runs: loose wire"));
 }
 
 void SerialConsole::cmdRawCapture() {
