@@ -170,15 +170,6 @@ void RESTHandler::begin(AsyncWebServer& server) {
         handleConfigGet(request);
     });
 
-    // POST /api/learn — start learning a button
-    server.on("/api/learn", HTTP_POST, [](AsyncWebServerRequest* request) {
-    }, nullptr, [this](AsyncWebServerRequest* request, uint8_t* data, size_t len,
-                       size_t index, size_t total) {
-        if (index + len == total) {
-            handleLearnStart(request, data, total);
-        }
-    });
-
     // GET /api/learn/status — check learning state and get learned codes
     server.on("/api/learn/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
         handleLearnStatus(request);
@@ -205,6 +196,17 @@ void RESTHandler::begin(AsyncWebServer& server) {
                        size_t index, size_t total) {
         if (index + len == total) {
             handleLearnDelete(request, data, total);
+        }
+    });
+
+    // POST /api/learn — start learning a button.
+    // Keep this after the other /api/learn/* routes: the server also matches "/api/learn/..."
+    // against "/api/learn", and the first registered match wins.
+    server.on("/api/learn", HTTP_POST, [](AsyncWebServerRequest* request) {
+    }, nullptr, [this](AsyncWebServerRequest* request, uint8_t* data, size_t len,
+                       size_t index, size_t total) {
+        if (index + len == total) {
+            handleLearnStart(request, data, total);
         }
     });
 

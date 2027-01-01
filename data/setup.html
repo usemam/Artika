@@ -277,8 +277,8 @@
                 'dimmer_down': {endpoint: 'light', action: 'dimmer_down'},
                 'cct_cool': {endpoint: 'light', action: 'cool'},
                 'cct_warm': {endpoint: 'light', action: 'warm'},
-                'timer_1h': {endpoint: 'fan', action: 'toggle'},
-                'timer_4h': {endpoint: 'fan', action: 'toggle'}
+                'timer_1h': {endpoint: 'learn/test', command: 'timer_1h'},
+                'timer_4h': {endpoint: 'learn/test', command: 'timer_4h'}
             };
 
             var m = apiMap[name];
@@ -286,6 +286,7 @@
 
             var body = {action: m.action, device: currentDevice};
             if (m.value !== undefined) body.value = m.value;
+            if (m.command !== undefined) body.command = m.command;
 
             fetch('/api/' + m.endpoint, {
                 method: 'POST',
