@@ -739,10 +739,11 @@ void RESTHandler::handleLearnStart(AsyncWebServerRequest* request, uint8_t* data
     learnTarget_ = doc["command"].as<String>();
     learnDeviceId_ = doc["device"].is<unsigned int>() ? doc["device"].as<uint8_t>() : 0;
     if (learnDeviceId_ >= NUM_ACTIVE_DEVICES) learnDeviceId_ = 0;
-    learnState_ = 1;  // Learning
 
-    // Start raw capture on radio
+    // Start raw capture before the state change, so a status poll can't see the previous capture
     radioController.startRawCapture();
+    learnStartMs_ = millis();
+    learnState_ = 1;  // Learning
 
     // Respond immediately (UI will poll for result)
     JsonDocument resp;
@@ -766,96 +767,40 @@ void RESTHandler::handleLearnStatus(AsyncWebServerRequest* request) {
 
     // If currently learning, check if capture completed
     if (learnState_ == 1) {
-        uint16_t pulseCount = radioController.getRawPulseCount();
-        static uint32_t learnStartMs = millis();
-        static uint16_t prevPulseCount = 0;
-        static uint8_t stableChecks = 0;
+        RemoteFrame frame = radioController.findRawFrame();
 
-        if (pulseCount > 20 && pulseCount == prevPulseCount) {
-            stableChecks++;
-            if (stableChecks > 2) {
-                // Signal captured — try to decode
-                radioController.stopRawCapture();
-
-                uint16_t pulses[512];
-                uint16_t count = (pulseCount < 512) ? pulseCount : 512;
-                for (uint16_t i = 0; i < count; i++) {
-                    pulses[i] = radioController.getRawPulse(i);
-                }
-
-                ArtikaCode decoded = ArtikaProtocol::decode(pulses, count);
-
-                if (decoded.valid) {
-                    learnedCode_ = decoded.code;
-                    learnState_ = 2;  // Done
-
-                    // Find clean signal and store
-                    uint16_t startIdx = 0;
-                    for (uint16_t i = 0; i + 3 < count; i++) {
-                        bool aOk = (pulses[i] >= 300 && pulses[i] <= 600) || (pulses[i] >= 900 && pulses[i] <= 1400);
-                        bool bOk = (pulses[i+1] >= 300 && pulses[i+1] <= 600) || (pulses[i+1] >= 900 && pulses[i+1] <= 1400);
-                        bool cOk = (pulses[i+2] >= 300 && pulses[i+2] <= 600) || (pulses[i+2] >= 900 && pulses[i+2] <= 1400);
-                        bool dOk = (pulses[i+3] >= 300 && pulses[i+3] <= 600) || (pulses[i+3] >= 900 && pulses[i+3] <= 1400);
-                        if (aOk && bOk && cOk && dOk) { startIdx = i; break; }
-                    }
-                    uint16_t endIdx = count;
-                    for (uint16_t i = startIdx; i < count; i++) {
-                        if (pulses[i] > 8000) { endIdx = i; break; }
-                    }
-                    uint16_t sigLen = endIdx - startIdx;
-                    if (sigLen > CODE_MAX_PULSES) sigLen = CODE_MAX_PULSES;
-
-                    // Map command name to ArtikaCommand
-                    ArtikaCommand acmd = CMD_MAX;
-                    ArtikaCommand acmd2 = CMD_MAX;
-                    if (learnTarget_ == "fan") { acmd = CMD_FAN_ON; acmd2 = CMD_FAN_OFF; }
-                    else if (learnTarget_ == "light") { acmd = CMD_LIGHT_ON; acmd2 = CMD_LIGHT_OFF; }
-                    else if (learnTarget_ == "low") { acmd = CMD_SPEED_LOW; acmd2 = CMD_SPEED1; }
-                    else if (learnTarget_ == "med") { acmd = CMD_SPEED_MED; acmd2 = CMD_SPEED2; }
-                    else if (learnTarget_ == "high") { acmd = CMD_SPEED_HIGH; acmd2 = CMD_SPEED3; }
-                    else if (learnTarget_ == "reverse") acmd = CMD_REVERSE;
-                    else if (learnTarget_ == "dimmer_up") acmd = CMD_DIMMER_UP;
-                    else if (learnTarget_ == "dimmer_down") acmd = CMD_DIMMER_DOWN;
-                    else if (learnTarget_ == "cct_cool") acmd = CMD_CCT_COOL;
-                    else if (learnTarget_ == "cct_warm") acmd = CMD_CCT_WARM;
-                    else if (learnTarget_ == "timer_1h") acmd = CMD_TIMER_1H;
-                    else if (learnTarget_ == "timer_4h") acmd = CMD_TIMER_4H;
-
-                    if (acmd != CMD_MAX) {
-                        artikaCodes.store(learnDeviceId_, acmd, decoded.code, decoded.bitLength,
-                                          &pulses[startIdx], sigLen);
-                    }
-                    if (acmd2 != CMD_MAX) {
-                        artikaCodes.store(learnDeviceId_, acmd2, decoded.code, decoded.bitLength,
-                                          &pulses[startIdx], sigLen);
-                    }
-
-                    // Store clean pulses in persistent buffer for Test button
-                    lastLearnedPulseCount_ = (sigLen > 256) ? 256 : sigLen;
-                    memcpy(lastLearnedPulses_, &pulses[startIdx],
-                           lastLearnedPulseCount_ * sizeof(uint16_t));
-                } else {
-                    learnState_ = 3;  // Failed
-                }
-                stableChecks = 0;
-                prevPulseCount = 0;
-            }
-        } else {
-            stableChecks = 0;
-            prevPulseCount = pulseCount;
-        }
-
-        // Timeout after 12 seconds
-        if (millis() - learnStartMs > 12000 && learnState_ == 1) {
+        if (frame.isReliable()) {
             radioController.stopRawCapture();
-            learnState_ = 3;  // Failed
-            stableChecks = 0;
-            prevPulseCount = 0;
-        }
+            learnedCode_ = frame.code;
+            learnState_ = 2;  // Done
 
-        // Reset start time on new learn request
-        if (prevPulseCount == 0 && pulseCount == 0) {
-            learnStartMs = millis();
+            // Map command name to ArtikaCommand
+            ArtikaCommand acmd = CMD_MAX;
+            ArtikaCommand acmd2 = CMD_MAX;
+            if (learnTarget_ == "fan") { acmd = CMD_FAN_ON; acmd2 = CMD_FAN_OFF; }
+            else if (learnTarget_ == "light") { acmd = CMD_LIGHT_ON; acmd2 = CMD_LIGHT_OFF; }
+            else if (learnTarget_ == "low") { acmd = CMD_SPEED_LOW; acmd2 = CMD_SPEED1; }
+            else if (learnTarget_ == "med") { acmd = CMD_SPEED_MED; acmd2 = CMD_SPEED2; }
+            else if (learnTarget_ == "high") { acmd = CMD_SPEED_HIGH; acmd2 = CMD_SPEED3; }
+            else if (learnTarget_ == "reverse") acmd = CMD_REVERSE;
+            else if (learnTarget_ == "dimmer_up") acmd = CMD_DIMMER_UP;
+            else if (learnTarget_ == "dimmer_down") acmd = CMD_DIMMER_DOWN;
+            else if (learnTarget_ == "cct_cool") acmd = CMD_CCT_COOL;
+            else if (learnTarget_ == "cct_warm") acmd = CMD_CCT_WARM;
+            else if (learnTarget_ == "timer_1h") acmd = CMD_TIMER_1H;
+            else if (learnTarget_ == "timer_4h") acmd = CMD_TIMER_4H;
+
+            if (acmd != CMD_MAX) {
+                artikaCodes.store(learnDeviceId_, acmd, frame.code, frame.bitLength,
+                                  frame.pulses, frame.pulseCount);
+            }
+            if (acmd2 != CMD_MAX) {
+                artikaCodes.store(learnDeviceId_, acmd2, frame.code, frame.bitLength,
+                                  frame.pulses, frame.pulseCount);
+            }
+        } else if (millis() - learnStartMs_ > 12000) {
+            radioController.stopRawCapture();
+            learnState_ = 3;  // Failed: save nothing rather than noise
         }
     }
 

@@ -6,16 +6,19 @@
 #include <stdint.h>
 
 /**
- * ArtikaProtocol — Custom protocol decoder/encoder for the Artika ceiling fan remote.
+ * ArtikaProtocol — Transmits codes for the Artika ceiling fan remote.
  *
  * Protocol characteristics (from signal capture):
  *   - Frequency: 433.92 MHz ASK/OOK
  *   - Encoding: PWM (Pulse Width Modulation)
  *   - Bit 0: Short pulse (~410μs) + Long gap (~1210μs)
  *   - Bit 1: Long pulse (~1210μs) + Short gap (~410μs)
+ *   - Closing short pulse after the last bit
  *   - Sync: ~12500μs gap between repetitions
- *   - Code length: ~24 bits (TBD after more captures)
+ *   - Code length: ~24 bits
  *   - Repeats: transmitted 3-5 times per button press
+ *
+ * Receiving is in remote_frame.h.
  */
 
 // Timing constants (microseconds)
@@ -24,26 +27,8 @@ static constexpr uint16_t ARTIKA_LONG_PULSE = 1210;
 static constexpr uint16_t ARTIKA_SYNC_GAP = 12500;
 static constexpr uint16_t ARTIKA_TOLERANCE = 200;  // ±200μs tolerance for decoding
 
-// Maximum code length in bits
-static constexpr uint8_t ARTIKA_MAX_BITS = 48;
-
-// Decoded code structure
-struct ArtikaCode {
-    uint32_t code;       // The decoded binary value
-    uint8_t bitLength;   // Number of bits in the code
-    bool valid;          // Whether decoding was successful
-};
-
 class ArtikaProtocol {
 public:
-    /**
-     * Decode raw pulse timings into an Artika code.
-     * @param pulses Array of pulse durations in microseconds
-     * @param pulseCount Number of pulses
-     * @return Decoded code (check .valid)
-     */
-    static ArtikaCode decode(const uint16_t* pulses, uint16_t pulseCount);
-
     /**
      * Transmit an Artika code via the CC1101.
      * Generates the correct pulse timings on the given GPIO pin.
@@ -62,11 +47,6 @@ public:
      * @param repeats Number of times to repeat
      */
     static void transmitRaw(uint8_t pin, const uint16_t* pulses, uint16_t pulseCount, uint8_t repeats = 5);
-
-private:
-    static bool isShort(uint16_t duration);
-    static bool isLong(uint16_t duration);
-    static bool isSync(uint16_t duration);
 };
 
 #endif // NATIVE_BUILD

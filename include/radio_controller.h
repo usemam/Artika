@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include "models.h"
+#include "remote_frame.h"
 
 /**
  * RadioController — Wraps the CC1101 transceiver for 433 MHz OOK communication.
@@ -68,7 +69,8 @@ public:
     void startRawCapture();
     void stopRawCapture();
     uint16_t getRawPulseCount() const;
-    uint16_t getRawPulse(uint16_t index) const;
+    uint16_t getRawPulse(uint16_t index) const;  // 0 = oldest
+    RemoteFrame findRawFrame() const;  // Looks for a remote's code; also works during capture
     void resetRawCapture();
 
 private:

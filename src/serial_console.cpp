@@ -18,6 +18,20 @@ static struct {
     uint16_t rawPulses[MAX_RAW_PULSES_PER_CODE];
     uint16_t rawPulseCount;
 } learnedCodes[MAX_LEARNED_CODES] = {};
+static_assert(FRAME_MAX_PULSES <= MAX_RAW_PULSES_PER_CODE, "A frame must fit the code storage");
+
+// Listens for up to 10 seconds and stops as soon as a button's code has been received twice
+static RemoteFrame captureFrame(RadioController& radio) {
+    radio.startRawCapture();
+    RemoteFrame frame = {};
+    uint32_t startMs = millis();
+    while (!frame.isReliable() && (millis() - startMs) < 10000) {
+        delay(50);
+        frame = radio.findRawFrame();
+    }
+    radio.stopRawCapture();
+    return frame;
+}
 
 SerialConsole::SerialConsole(SnifferEngine& sniffer,
                              StateManager& state,
@@ -394,60 +408,36 @@ void SerialConsole::cmdRawCapture() {
     Serial.println(F(""));
     Serial.println(F("  Listening..."));
 
-    radio_.startRawCapture();
-
-    uint32_t startMs = millis();
-    uint16_t lastCount = 0;
-
-    // Wait up to 10 seconds for pulses
-    while ((millis() - startMs) < 10000) {
-        uint16_t count = radio_.getRawPulseCount();
-
-        // If we got a burst of pulses followed by silence, we probably have a full code
-        if (count > 20 && count == lastCount) {
-            // No new pulses for this iteration — burst is likely complete
-            delay(100);  // Wait a bit more
-            if (radio_.getRawPulseCount() == count) {
-                break;  // Signal stopped — we have the full transmission
-            }
-        }
-        lastCount = count;
-        delay(10);
-    }
-
-    radio_.stopRawCapture();
-
+    RemoteFrame frame = captureFrame(radio_);
     uint16_t pulseCount = radio_.getRawPulseCount();
+    uint16_t first = pulseCount > 200 ? pulseCount - 200 : 0;
 
     Serial.println(F(""));
-    Serial.printf("  Captured %d pulses\n", pulseCount);
+    if (pulseCount == 0) {
+        Serial.println(F("  ✗ No pulses at all. Check the GDO0 wire (GPIO 4) and run 'diag'."));
+        Serial.println(F(""));
+        return;
+    }
 
-    if (pulseCount < 10) {
-        Serial.println(F(""));
-        Serial.println(F("  ✗ Not enough pulses captured (need at least 10)."));
-        Serial.println(F("     The CC1101 GDO0 pin might not be outputting the"));
-        Serial.println(F("     demodulated signal. Try pressing the button"));
-        Serial.println(F("     RIGHT NEXT to the antenna."));
+    Serial.printf("  Captured %d pulses, showing the last %d (microseconds):\n",
+                  pulseCount, pulseCount - first);
+    Serial.println(F("  ─────────────────────────────────────────"));
+    for (uint16_t i = first; i < pulseCount; i++) {
+        if ((i - first) % 20 == 0) Serial.print(F("  "));
+        Serial.printf("%d", radio_.getRawPulse(i));
+        if (i < pulseCount - 1) Serial.print(F(","));
+        if ((i - first) % 20 == 19) Serial.println();
+    }
+    Serial.println(F(""));
+    Serial.println(F("  ─────────────────────────────────────────"));
+
+    if (frame.isReliable()) {
+        Serial.printf("  ✓ Found code 0x%06lX (%d bits, %d pulses), received %d times.\n",
+                      (unsigned long)frame.code, frame.bitLength, frame.pulseCount, frame.copies);
+        Serial.println(F("    Type 'sendraw' to replay it."));
     } else {
-        Serial.println(F("  ─────────────────────────────────────────"));
-        Serial.println(F("  Pulse timings (microseconds):"));
-        Serial.print(F("  "));
-        for (uint16_t i = 0; i < pulseCount && i < 200; i++) {
-            Serial.printf("%d", radio_.getRawPulse(i));
-            if (i < pulseCount - 1 && i < 199) Serial.print(F(","));
-            if ((i + 1) % 20 == 0) {
-                Serial.println();
-                Serial.print(F("  "));
-            }
-        }
-        Serial.println(F(""));
-        Serial.println(F("  ─────────────────────────────────────────"));
-        Serial.println(F(""));
-        Serial.println(F("  ✓ Signal captured! These timings represent the remote's code."));
-        Serial.println(F("    Common patterns:"));
-        Serial.println(F("    • Short pulse (~300-500μs) = bit '0' or '1' depending on protocol"));
-        Serial.println(F("    • Long pulse (~600-1200μs) = the opposite bit"));
-        Serial.println(F("    • Very long gap (>5000μs) = separator between repeats"));
+        Serial.println(F("  ✗ No clean code found, only noise or a partial signal."));
+        Serial.println(F("    Hold the button for 1-2 seconds, close to the antenna."));
     }
     Serial.println(F(""));
 }
@@ -465,54 +455,12 @@ void SerialConsole::cmdLearn(const char* args) {
     Serial.println(F("  Press the button on the remote NOW (10 seconds)..."));
     Serial.println(F(""));
 
-    radio_.startRawCapture();
+    RemoteFrame frame = captureFrame(radio_);
 
-    uint32_t startMs = millis();
-    uint16_t lastCount = 0;
-    uint8_t stableCount = 0;
-
-    while ((millis() - startMs) < 10000) {
-        uint16_t count = radio_.getRawPulseCount();
-        if (count > 20 && count == lastCount) {
-            stableCount++;
-            if (stableCount > 10) break;  // Signal stopped
-        } else {
-            stableCount = 0;
-        }
-        lastCount = count;
-        delay(10);
-    }
-
-    radio_.stopRawCapture();
-
-    uint16_t pulseCount = radio_.getRawPulseCount();
-
-    if (pulseCount < 20) {
-        Serial.println(F("  ✗ No signal captured. Press the button during the window."));
-        Serial.println(F(""));
-        return;
-    }
-
-    // Copy pulses to a local buffer for decoding
-    uint16_t pulses[512];
-    uint16_t count = (pulseCount < 512) ? pulseCount : 512;
-    for (uint16_t i = 0; i < count; i++) {
-        pulses[i] = radio_.getRawPulse(i);
-    }
-
-    // Decode
-    ArtikaCode decoded = ArtikaProtocol::decode(pulses, count);
-
-    if (!decoded.valid) {
-        Serial.printf("  ✗ Could not decode signal (%d pulses captured).\n", pulseCount);
-        Serial.println(F("    Showing first 50 pulse timings for debug:"));
-        Serial.print(F("    "));
-        for (uint16_t i = 0; i < count && i < 50; i++) {
-            Serial.printf("%d", pulses[i]);
-            if (i < 49 && i < count - 1) Serial.print(",");
-        }
-        Serial.println(F(""));
-        Serial.println(F("  Try 'rawcap' for full raw capture analysis."));
+    if (!frame.isReliable()) {
+        Serial.println(F("  ✗ No clean code found, so nothing was saved."));
+        Serial.println(F("    Hold the button for 1-2 seconds, close to the antenna."));
+        Serial.println(F("    Use 'rawcap' to see what the radio receives."));
         Serial.println(F(""));
         return;
     }
@@ -531,38 +479,18 @@ void SerialConsole::cmdLearn(const char* args) {
         return;
     }
 
-    learnedCodes[slot].code = decoded.code;
-    learnedCodes[slot].bitLength = decoded.bitLength;
+    learnedCodes[slot].code = frame.code;
+    learnedCodes[slot].bitLength = frame.bitLength;
     strncpy(learnedCodes[slot].label, label, sizeof(learnedCodes[slot].label) - 1);
     learnedCodes[slot].used = true;
 
-    // Also store the raw pulses of the clean signal for reliable replay
-    // Find the clean portion (same logic as sendraw)
-    uint16_t startIdx = 0;
-    for (uint16_t i = 0; i + 3 < count; i++) {
-        bool aOk = (pulses[i] >= 300 && pulses[i] <= 600) || (pulses[i] >= 900 && pulses[i] <= 1400);
-        bool bOk = (pulses[i+1] >= 300 && pulses[i+1] <= 600) || (pulses[i+1] >= 900 && pulses[i+1] <= 1400);
-        bool cOk = (pulses[i+2] >= 300 && pulses[i+2] <= 600) || (pulses[i+2] >= 900 && pulses[i+2] <= 1400);
-        bool dOk = (pulses[i+3] >= 300 && pulses[i+3] <= 600) || (pulses[i+3] >= 900 && pulses[i+3] <= 1400);
-        if (aOk && bOk && cOk && dOk) {
-            startIdx = i;
-            break;
-        }
-    }
-    uint16_t endIdx = count;
-    for (uint16_t i = startIdx; i < count; i++) {
-        if (pulses[i] > 8000) { endIdx = i; break; }
-    }
-    uint16_t sigLen = endIdx - startIdx;
-    if (sigLen > MAX_RAW_PULSES_PER_CODE) sigLen = MAX_RAW_PULSES_PER_CODE;
-    learnedCodes[slot].rawPulseCount = sigLen;
-    for (uint16_t i = 0; i < sigLen; i++) {
-        learnedCodes[slot].rawPulses[i] = pulses[startIdx + i];
-    }
+    // Also store the raw pulses, for replay with the remote's exact timing
+    learnedCodes[slot].rawPulseCount = frame.pulseCount;
+    memcpy(learnedCodes[slot].rawPulses, frame.pulses, frame.pulseCount * sizeof(uint16_t));
 
     Serial.printf("  ✓ Learned! Saved as #%d (%s)\n", slot, label);
     Serial.printf("    Code: %lu (0x%06lX) | %d bits | %d raw pulses stored\n",
-                  decoded.code, decoded.code, decoded.bitLength, sigLen);
+                  frame.code, frame.code, frame.bitLength, frame.pulseCount);
 
     // Map to artikaCodes based on label for UI/Alexa integration
     // Note: Artika uses toggle commands (same code for on/off)
@@ -589,13 +517,13 @@ void SerialConsole::cmdLearn(const char* args) {
     else if (strstr(label, "timer_4h")) acmd = CMD_TIMER_4H;
 
     if (acmd != CMD_MAX) {
-        artikaCodes.store(acmd, decoded.code, decoded.bitLength,
-                          learnedCodes[slot].rawPulses, sigLen);
+        artikaCodes.store(acmd, frame.code, frame.bitLength,
+                          frame.pulses, frame.pulseCount);
         Serial.printf("    → Mapped to UI/Alexa: %s\n", label);
     }
     if (acmd2 != CMD_MAX) {
-        artikaCodes.store(acmd2, decoded.code, decoded.bitLength,
-                          learnedCodes[slot].rawPulses, sigLen);
+        artikaCodes.store(acmd2, frame.code, frame.bitLength,
+                          frame.pulses, frame.pulseCount);
         Serial.println(F("    → Also mapped as toggle (on/off use same code)"));
     }
 
@@ -699,57 +627,20 @@ void SerialConsole::cmdCodes() {
 }
 
 void SerialConsole::cmdSendRaw() {
-    uint16_t pulseCount = radio_.getRawPulseCount();
-
-    if (pulseCount < 20) {
+    if (radio_.getRawPulseCount() == 0) {
         Serial.println(F("  ✗ No raw capture in buffer. Run 'rawcap' first."));
         return;
     }
 
-    // Find the clean signal portion (look for first sequence of ~410/1210 pulses)
-    uint16_t startIdx = 0;
-    for (uint16_t i = 0; i + 3 < pulseCount; i++) {
-        uint16_t a = radio_.getRawPulse(i);
-        uint16_t b = radio_.getRawPulse(i + 1);
-        uint16_t c = radio_.getRawPulse(i + 2);
-        uint16_t d = radio_.getRawPulse(i + 3);
-
-        // Look for first pair of clean short/long values
-        bool aOk = (a >= 300 && a <= 600) || (a >= 900 && a <= 1400);
-        bool bOk = (b >= 300 && b <= 600) || (b >= 900 && b <= 1400);
-        bool cOk = (c >= 300 && c <= 600) || (c >= 900 && c <= 1400);
-        bool dOk = (d >= 300 && d <= 600) || (d >= 900 && d <= 1400);
-
-        if (aOk && bOk && cOk && dOk) {
-            startIdx = i;
-            break;
-        }
-    }
-
-    // Find the end (sync gap > 8000μs)
-    uint16_t endIdx = pulseCount;
-    for (uint16_t i = startIdx; i < pulseCount; i++) {
-        if (radio_.getRawPulse(i) > 8000) {
-            endIdx = i;
-            break;
-        }
-    }
-
-    uint16_t signalLen = endIdx - startIdx;
-    if (signalLen < 10) {
-        Serial.println(F("  ✗ Could not find clean signal in raw buffer."));
+    RemoteFrame frame = radio_.findRawFrame();
+    if (!frame.isReliable()) {
+        Serial.println(F("  ✗ No clean code in the last capture, so nothing was sent."));
+        Serial.println(F("    Run 'rawcap' again and hold the button for 1-2 seconds."));
         return;
     }
 
-    Serial.printf("  ► Replaying raw pulses %d-%d (%d pulses) × 5...\n",
-                  startIdx, endIdx, signalLen);
-
-    // Copy the clean portion to a temporary buffer
-    uint16_t txPulses[256];
-    if (signalLen > 256) signalLen = 256;
-    for (uint16_t i = 0; i < signalLen; i++) {
-        txPulses[i] = radio_.getRawPulse(startIdx + i);
-    }
+    Serial.printf("  ► Replaying code 0x%06lX (%d bits, %d pulses) × 5...\n",
+                  (unsigned long)frame.code, frame.bitLength, frame.pulseCount);
 
     // Transmit — configure CC1101 for async TX
     ELECHOUSE_cc1101.setSidle();
@@ -759,7 +650,7 @@ void SerialConsole::cmdSendRaw() {
     delay(5);
 
     // Replay the exact timing 5 times
-    ArtikaProtocol::transmitRaw(4, txPulses, signalLen, 5);
+    ArtikaProtocol::transmitRaw(4, frame.pulses, frame.pulseCount, 5);
 
     ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.SetRx();

@@ -217,8 +217,8 @@ ESP32 + CC1101 (433 MHz OOK)
 ## Troubleshooting
 
 - **CC1101 not found** — Check SPI wiring (MOSI/MISO/SCK/CSN). Run `diag` command.
-- **Learn fails** — Press the remote button close to the CC1101 antenna. Hold for 1-2 seconds.
-- **Fan doesn't respond** — Verify with `rawcap` then `sendraw`. If sendraw works, codes are stored correctly.
+- **Learn fails** — Press the remote button close to the CC1101 antenna. Hold for 1-2 seconds. A code is saved only after it was received twice, unchanged.
+- **Fan doesn't respond** — Verify with `rawcap` then `sendraw`. `sendraw` should report 24 bits and 49 pulses. If sendraw works, codes are stored correctly.
 - **Alexa can't find devices** — Must be on same WiFi. Try "Alexa, discover devices" again.
 - **State out of sync** — Power cycle the fan, then toggle via the UI to reset state.
 

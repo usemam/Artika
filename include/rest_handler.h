@@ -109,10 +109,7 @@ private:
     String learnTarget_;
     uint8_t learnDeviceId_ = 0;        // Which device we're learning for
     uint32_t learnedCode_ = 0;
-
-    // Persistent buffer for last learned signal (for Test button)
-    uint16_t lastLearnedPulses_[256];
-    uint16_t lastLearnedPulseCount_ = 0;
+    uint32_t learnStartMs_ = 0;
 
     // Helper: send JSON error response
     void sendError(AsyncWebServerRequest* request, int code, const String& message);

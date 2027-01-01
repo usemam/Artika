@@ -11,11 +11,15 @@
 static RCSwitch rcSwitch;
 
 // --- Raw pulse capture (for protocols RCSwitch can't decode) ---
-#define RAW_BUFFER_SIZE 512
+// Ring buffer that keeps the newest pulses. Receiver noise alone produces about 700
+// pulses per second, so a buffer that stops when full misses most button presses.
+#define RAW_BUFFER_SIZE 1024
 static volatile uint16_t rawPulses[RAW_BUFFER_SIZE];
+static volatile uint16_t rawHead = 0;  // Next write position
 static volatile uint16_t rawPulseCount = 0;
 static volatile uint32_t rawLastMicros = 0;
 static volatile bool rawCapturing = false;
+static portMUX_TYPE rawMux = portMUX_INITIALIZER_UNLOCKED;
 
 // ISR for raw pulse capture on GDO0
 static void IRAM_ATTR rawPulseISR() {
@@ -24,9 +28,12 @@ static void IRAM_ATTR rawPulseISR() {
     uint32_t duration = now - rawLastMicros;
     rawLastMicros = now;
 
-    if (rawPulseCount < RAW_BUFFER_SIZE && duration < 65535) {
-        rawPulses[rawPulseCount++] = (uint16_t)duration;
-    }
+    // Clamp long silences instead of dropping them, which would lose the gap before a frame
+    portENTER_CRITICAL_ISR(&rawMux);
+    rawPulses[rawHead] = duration > 65535 ? 65535 : (uint16_t)duration;
+    rawHead = (rawHead + 1) % RAW_BUFFER_SIZE;
+    if (rawPulseCount < RAW_BUFFER_SIZE) rawPulseCount++;
+    portEXIT_CRITICAL_ISR(&rawMux);
 }
 
 RadioController::RadioController()
@@ -464,11 +471,13 @@ uint8_t RadioController::getChannel() const {
 void RadioController::startRawCapture() {
     if (!initialized_) return;
 
-    // Stop RCSwitch
-    rcSwitch.disableReceive();
+    // Stop RCSwitch. Only if it is receiving: otherwise it detaches an invalid pin and logs errors
+    if (listening_) {
+        rcSwitch.disableReceive();
+        listening_ = false;
+    }
 
-    // Reset buffer
-    rawPulseCount = 0;
+    resetRawCapture();
     rawLastMicros = micros();
     rawCapturing = true;
 
@@ -509,11 +518,26 @@ uint16_t RadioController::getRawPulseCount() const {
 
 uint16_t RadioController::getRawPulse(uint16_t index) const {
     if (index >= rawPulseCount) return 0;
-    return rawPulses[index];
+    return rawPulses[(rawHead + RAW_BUFFER_SIZE - rawPulseCount + index) % RAW_BUFFER_SIZE];
 }
 
 void RadioController::resetRawCapture() {
+    portENTER_CRITICAL(&rawMux);
+    rawHead = 0;
     rawPulseCount = 0;
+    portEXIT_CRITICAL(&rawMux);
+}
+
+RemoteFrame RadioController::findRawFrame() const {
+    // Copy first, because the interrupt may still be adding pulses
+    static uint16_t snapshot[RAW_BUFFER_SIZE];
+    portENTER_CRITICAL(&rawMux);
+    uint16_t count = rawPulseCount;
+    for (uint16_t i = 0; i < count; i++) {
+        snapshot[i] = getRawPulse(i);
+    }
+    portEXIT_CRITICAL(&rawMux);
+    return findRemoteFrame(snapshot, count);
 }
 
 #endif // NATIVE_BUILD
