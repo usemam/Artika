@@ -20,17 +20,32 @@ The fans can't report back, so all this relies on the board's record of what is 
 
 ## Install on the Raspberry Pi
 
-These steps are for OpenMediaVault 8, which runs PhotoPrism in Podman. Homebridge gets its own Podman container next to it, so PhotoPrism and its settings stay as they are. systemd starts Homebridge when the Pi boots. Nothing here opens a port to the internet.
+These steps are for OpenMediaVault 6 (Debian 11, Podman 3.0.1), which runs PhotoPrism in Podman. Homebridge gets its own Podman container next to it, so PhotoPrism and its settings stay as they are. A systemd service starts Homebridge when the Pi boots. Nothing here opens a port to the internet.
 
-Run the commands on the Pi over SSH.
+Run the commands on the Pi over SSH. Every `podman` command needs `sudo`.
 
 ### 1. Check the Pi
 
 ```bash
 uname -m                        # must say aarch64: the Homebridge image is 64-bit only
-podman --version                # must be 5 or later
+df -h /var/lib/containers       # needs about 3 GB free
 sudo ss -ltnp | grep ':8581 '   # must print nothing: the Homebridge UI needs this port
 ```
+
+Then check that this Podman can run the Homebridge image. The download takes a few minutes, and nothing stays running:
+
+```bash
+sudo podman pull docker.io/homebridge/homebridge:latest
+sudo podman run --rm --entrypoint node docker.io/homebridge/homebridge:latest -e 'setTimeout(() => console.log("works"), 100)'
+```
+
+If it prints `works`, go on to step 2. If it prints `Assertion failed` and `uv_thread_create`, Podman's system call filter is too old for the image. Try again with the filter off for this one container:
+
+```bash
+sudo podman run --rm --entrypoint node --security-opt seccomp=unconfined docker.io/homebridge/homebridge:latest -e 'setTimeout(() => console.log("works"), 100)'
+```
+
+If that prints `works`, add `--security-opt seccomp=unconfined` after `--network host` in step 2. This separates Homebridge a little less from the rest of the Pi. PhotoPrism keeps its filter.
 
 Also reserve the board's address (192.168.86.37) in the Google Home app, so that it doesn't change.
 
@@ -40,35 +55,30 @@ Its settings go in `/var/lib/homebridge`, outside the NAS's shared folders, beca
 
 ```bash
 sudo mkdir -p -m 700 /var/lib/homebridge
-sudo tee /etc/containers/systemd/homebridge.container >/dev/null <<'EOF'
+sudo tee /etc/systemd/system/homebridge.service >/dev/null <<'EOF'
 [Unit]
 Description=Homebridge
 Wants=network-online.target
 After=network-online.target
 
-[Container]
-ContainerName=homebridge
-Image=docker.io/homebridge/homebridge:latest
-Network=host
-Volume=/var/lib/homebridge:/homebridge
-Environment=TZ=America/Los_Angeles
-# OpenMediaVault may run its own Avahi; Homebridge announces itself
-Environment=ENABLE_AVAHI=0
-PodmanArgs=--stop-timeout=30
-
 [Service]
+ExecStart=/usr/bin/podman run --rm --replace --name homebridge --network host \
+  --volume /var/lib/homebridge:/homebridge \
+  --env TZ=America/Los_Angeles \
+  --env ENABLE_AVAHI=0 \
+  docker.io/homebridge/homebridge:latest
+ExecStop=/usr/bin/podman stop --time 30 homebridge
+TimeoutStopSec=60
 Restart=always
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-sudo podman pull docker.io/homebridge/homebridge:latest   # takes a few minutes
 sudo systemctl daemon-reload
-sudo systemctl start homebridge
+sudo systemctl enable --now homebridge
 ```
-
-There is no `systemctl enable` step: the `[Install]` part makes it start at every boot, and `systemctl enable` refuses units made this way.
 
 The first start takes a minute or so. Then open `http://<pi-address>:8581` and create the login.
 
@@ -127,7 +137,7 @@ The sign-in is saved in `/var/lib/homebridge/artika-nest.json` on the Pi and now
 | Is it running? | `sudo systemctl status homebridge` |
 | Show the log | `sudo tail -f /var/lib/homebridge/homebridge.log` |
 | Update Homebridge | `sudo podman pull docker.io/homebridge/homebridge:latest`, then `sudo systemctl restart homebridge` |
-| Remove it | `sudo systemctl stop homebridge`, delete `/etc/containers/systemd/homebridge.container`, then `sudo systemctl daemon-reload` |
+| Remove it | `sudo systemctl disable --now homebridge`, delete `/etc/systemd/system/homebridge.service`, then `sudo systemctl daemon-reload` |
 
 ## Settings
 
