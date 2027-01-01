@@ -1,0 +1,23 @@
+{
+  "pluginAlias": "ArtikaFans",
+  "pluginType": "platform",
+  "singular": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": { "title": "Name", "type": "string", "default": "Artika Fans", "required": true },
+      "boardUrl": {
+        "title": "Address of the fan board",
+        "type": "string",
+        "default": "http://192.168.86.37:8080",
+        "required": true
+      },
+      "stopDelayMinutes": {
+        "title": "Minutes the fans keep running after heating or cooling stops",
+        "type": "integer",
+        "default": 5,
+        "minimum": 0
+      }
+    }
+  }
+}

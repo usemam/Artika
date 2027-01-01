@@ -161,6 +161,10 @@ curl -X POST http://<device-ip>:8080/api/light -H "Content-Type: application/jso
 
 Use `assume_off` if the light is off, `"device": 1` for the Dining Room, and `/api/fan` for the fan. `GET /api/status?device=0` shows the tracked state.
 
+## Apple Home, Siri and Nest
+
+[homebridge-artika](homebridge-artika/README.md) is a Homebridge plugin for a Raspberry Pi. It puts the fans and lights in Apple Home and runs the fans when a Nest thermostat heats or cools.
+
 ## Supported Remote Buttons
 
 Based on the Artika REM-ARTC-3 remote (Dining Room). According to its FCC manual, REM-ART-1 (Bedroom) has the same buttons except CCT COOL and CCT WARM, so leave those two as "Not learned" for the Bedroom:

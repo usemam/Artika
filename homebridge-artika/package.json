@@ -1,0 +1,27 @@
+{
+  "name": "homebridge-artika",
+  "displayName": "Artika Fans",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Artika ceiling fans in Apple Home, and a rule that runs them with a Nest thermostat",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "bin": { "artika-nest-auth": "dist/src/nestAuth.js" },
+  "files": ["dist/src", "config.schema.json"],
+  "keywords": ["homebridge-plugin", "supports-hap"],
+  "engines": {
+    "node": "^22.20.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^2.0.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "homebridge": "^2.6.0",
+    "typescript": "^6.0.3"
+  }
+}
