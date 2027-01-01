@@ -86,6 +86,9 @@ public:
      */
     void begin(AsyncWebServer& server);
 
+    /** True while the Setup page waits for a button press (12 s at most). */
+    bool isLearning() const { return learnState_ == 1 && millis() - learnStartMs_ <= 12000; }
+
 private:
     CommandDispatcher& dispatcher_;
     StateManager& state_;

@@ -123,6 +123,85 @@ void test_length_limits() {
     }
 }
 
+static std::vector<RemotePress> presses(RemotePressDetector& d, const Pulses& p) {
+    std::vector<RemotePress> out;
+    RemotePress press;
+    for (uint16_t us : p) {
+        if (d.feed(us, press)) out.push_back(press);
+    }
+    return out;
+}
+
+static void addSilence(Pulses& p, uint32_t ms) {
+    for (uint32_t i = 0; i < ms / 50; i++) p.push_back(50000);
+}
+
+void test_press_found_in_real_capture() {
+    RemotePressDetector d;
+    auto found = presses(d, LIGHT_CAPTURE);
+    TEST_ASSERT_EQUAL(1, found.size());
+    TEST_ASSERT_EQUAL_HEX32(LIGHT_CODE, found[0].code);
+    TEST_ASSERT_EQUAL(24, found[0].bitLength);
+}
+
+void test_held_button_is_one_press() {
+    RemotePressDetector d;
+    Pulses p = {12500};
+    for (int i = 0; i < 40; i++) addFrame(p, LIGHT_CODE);  // About 2 seconds
+    TEST_ASSERT_EQUAL(1, presses(d, p).size());
+}
+
+void test_damaged_frames_while_held_do_not_split_the_press() {
+    RemotePressDetector d;
+    Pulses p = {12500};
+    for (int i = 0; i < 20; i++) {
+        size_t start = p.size();
+        addFrame(p, LIGHT_CODE);
+        if (i % 5 != 0) p[start + 10] = 75;  // Only every fifth frame is clean
+    }
+    TEST_ASSERT_EQUAL(1, presses(d, p).size());
+}
+
+void test_separate_presses_are_counted() {
+    RemotePressDetector d;
+    Pulses p = {12500};
+    for (int i = 0; i < 3; i++) {
+        for (int f = 0; f < 4; f++) addFrame(p, LIGHT_CODE);
+        addSilence(p, 400);
+    }
+    TEST_ASSERT_EQUAL(3, presses(d, p).size());
+}
+
+void test_other_code_during_hold_does_not_split_the_press() {
+    RemotePressDetector d;
+    Pulses p = {12500};
+    addFrame(p, LIGHT_CODE);
+    addFrame(p, 0x123456);
+    addFrame(p, LIGHT_CODE);
+    TEST_ASSERT_EQUAL(2, presses(d, p).size());
+}
+
+void test_press_ignores_noise_and_lost_pulses() {
+    RemotePressDetector d;
+    TEST_ASSERT_EQUAL(0, presses(d, noise()).size());
+
+    Pulses p = {12500};
+    addFrame(p, LIGHT_CODE);
+    TEST_ASSERT_EQUAL(0, presses(d, Pulses(p.begin(), p.begin() + 21)).size());
+    d.skip();
+    TEST_ASSERT_EQUAL(0, presses(d, Pulses(p.begin() + 21, p.end())).size());
+}
+
+void test_press_length_limits() {
+    struct { uint8_t bits; uint8_t count; } cases[] = {{15, 0}, {16, 1}, {31, 1}, {32, 0}, {40, 0}};
+    for (auto& c : cases) {
+        RemotePressDetector d;
+        Pulses p = {12500};
+        addFrame(p, 0x1234, c.bits);
+        TEST_ASSERT_EQUAL(c.count, presses(d, p).size());
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_real_capture_finds_frame_after_noise);
@@ -133,5 +212,12 @@ int main() {
     RUN_TEST(test_different_codes_are_not_reliable);
     RUN_TEST(test_damaged_and_cut_off_frames_are_skipped);
     RUN_TEST(test_length_limits);
+    RUN_TEST(test_press_found_in_real_capture);
+    RUN_TEST(test_held_button_is_one_press);
+    RUN_TEST(test_damaged_frames_while_held_do_not_split_the_press);
+    RUN_TEST(test_separate_presses_are_counted);
+    RUN_TEST(test_other_code_during_hold_does_not_split_the_press);
+    RUN_TEST(test_press_ignores_noise_and_lost_pulses);
+    RUN_TEST(test_press_length_limits);
     return UNITY_END();
 }

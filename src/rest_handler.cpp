@@ -742,8 +742,9 @@ void RESTHandler::handleLearnStart(AsyncWebServerRequest* request, uint8_t* data
     learnDeviceId_ = doc["device"].is<unsigned int>() ? doc["device"].as<uint8_t>() : 0;
     if (learnDeviceId_ >= NUM_ACTIVE_DEVICES) learnDeviceId_ = 0;
 
-    // Start raw capture before the state change, so a status poll can't see the previous capture
-    radioController.startRawCapture();
+    // The main loop keeps the capture running. Drop what it has before the state change,
+    // so a status poll can't see an earlier button press.
+    radioController.resetRawCapture();
     learnStartMs_ = millis();
     learnState_ = 1;  // Learning
 
@@ -772,7 +773,6 @@ void RESTHandler::handleLearnStatus(AsyncWebServerRequest* request) {
         RemoteFrame frame = radioController.findRawFrame();
 
         if (frame.isReliable()) {
-            radioController.stopRawCapture();
             learnedCode_ = frame.code;
             learnState_ = 2;  // Done
 
@@ -801,7 +801,6 @@ void RESTHandler::handleLearnStatus(AsyncWebServerRequest* request) {
                                   frame.pulses, frame.pulseCount);
             }
         } else if (millis() - learnStartMs_ > 12000) {
-            radioController.stopRawCapture();
             learnState_ = 3;  // Failed: save nothing rather than noise
         }
     }

@@ -34,3 +34,45 @@ struct RemoteFrame {
 
 /** Returns the code with the most identical copies. */
 RemoteFrame findRemoteFrame(const uint16_t* pulses, uint16_t count);
+
+struct RemotePress {
+    uint32_t code;
+    uint8_t bitLength;
+};
+
+/**
+ * Turns a continuous stream of pulses into button presses. A held button repeats
+ * its frame about every 52 ms, which counts as one press.
+ *
+ * One clean frame is enough here, unlike when learning: the caller only acts on
+ * codes that it already knows, and noise doesn't produce those.
+ */
+class RemotePressDetector {
+public:
+    // A code that was silent for this long has been released
+    static constexpr uint32_t RELEASE_US = 300000;
+
+    /** Add the next pulse. Returns true when it completes a new press. */
+    bool feed(uint32_t pulseUs, RemotePress& press);
+
+    /** Call when pulses were lost, so that a frame isn't joined across the hole. */
+    void skip() { inFrame_ = false; }
+
+private:
+    struct Recent {
+        uint32_t code = 0;
+        uint8_t bitLength = 0;
+        uint32_t silentUs = UINT32_MAX;
+    };
+    static constexpr uint8_t RECENT_CODES = 4;
+    Recent recent_[RECENT_CODES];
+
+    bool inFrame_ = false;
+    bool haveFirst_ = false;
+    uint16_t first_ = 0;  // First pulse of the current bit
+    uint32_t code_ = 0;
+    uint8_t bits_ = 0;
+
+    void startFrame();
+    bool isNewPress();
+};

@@ -65,6 +65,41 @@ static void onMQTTCommand(const FanCommand& cmd, CommandSource source) {
     commandDispatcher.execute(cmd, source);
 }
 
+// ─── Original remotes ────────────────────────────────────────────────────────
+
+/**
+ * Listens for the original remotes whenever the radio isn't sending, so that the
+ * tracked on/off state also follows their buttons.
+ */
+static void followRemotes() {
+    static RemotePressDetector detector;
+    static uint32_t captureStartMs = 0;
+    static constexpr uint32_t RECALIBRATE_MS = 10 * 60 * 1000;
+
+    uint32_t pulses[64];
+    uint16_t count;
+    bool lost;
+    while ((count = radioController.takeNewPulses(pulses, 64, lost)) > 0) {
+        if (lost) detector.skip();
+        for (uint16_t i = 0; i < count; i++) {
+            RemotePress press;
+            if (detector.feed(pulses[i], press) && !artikaCodes.noteCode(press.code, press.bitLength)) {
+                Serial.printf("[Remote] Code 0x%06lX (%d bits) is not learned\n",
+                              (unsigned long)press.code, press.bitLength);
+            }
+        }
+        if (count < 64) break;
+    }
+
+    // Starting again also recalibrates the CC1101, whose frequency drifts with temperature
+    RadioController::Lock lock(radioController);
+    bool stale = millis() - captureStartMs >= RECALIBRATE_MS && !restHandler.isLearning();
+    if (radioController.isInitialized() && (!radioController.isRawCapturing() || stale)) {
+        radioController.startRawCapture();
+        captureStartMs = millis();
+    }
+}
+
 // ─── Setup ───────────────────────────────────────────────────────────────────
 
 void setup() {
@@ -250,6 +285,7 @@ void loop() {
         if (cmd == 127) {
             // Special: transmit from pendingTxPulses buffer
             if (pendingTxPulseCount > 0) {
+                radioController.stopRawCapture();
                 ELECHOUSE_cc1101.setSidle();
                 ELECHOUSE_cc1101.setModulation(2);
                 ELECHOUSE_cc1101.setPktFormat(3);
@@ -268,6 +304,10 @@ void loop() {
 
     // 6. Serial command processing
     serialConsole.loop();
+
+    // 7. Follow the original remotes, and remember on/off across restarts
+    followRemotes();
+    artikaCodes.saveStatesIfChanged();
 }
 
 #endif // NATIVE_BUILD

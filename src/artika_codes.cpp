@@ -1,6 +1,7 @@
 #ifndef NATIVE_BUILD
 
 #include "artika_codes.h"
+#include "radio_controller.h"
 #include <Preferences.h>
 
 // Global instance
@@ -9,12 +10,16 @@ ArtikaCodeSender artikaCodes;
 // NVS storage
 static Preferences codePrefs;
 static const char* NVS_NS = "artika_codes";
+static const char* NVS_STATE_NS = "fan_state";
+
+extern RadioController radioController;  // Defined in main.cpp
 
 ArtikaCodeSender::ArtikaCodeSender() {
     memset(codes_, 0, sizeof(codes_));
 }
 
 void ArtikaCodeSender::loadFromNVS() {
+    loadStates();
     for (uint8_t d = 0; d < NUM_ACTIVE_DEVICES; d++) {
         loadDeviceFromNVS(d);
     }
@@ -120,6 +125,7 @@ bool ArtikaCodeSender::send(uint8_t deviceId, ArtikaCommand cmd) {
                   deviceId, cmd, codes_[deviceId][cmd].code,
                   codes_[deviceId][cmd].rawPulseCount);
 
+    RadioController::Lock lock(radioController);
     configureTx();
 
     if (codes_[deviceId][cmd].rawPulseCount > 0) {
@@ -132,7 +138,11 @@ bool ArtikaCodeSender::send(uint8_t deviceId, ArtikaCommand cmd) {
 
     restoreRx();
 
-    // Update tracked state based on what was sent
+    applyToState(deviceId, cmd);
+    return true;
+}
+
+void ArtikaCodeSender::applyToState(uint8_t deviceId, ArtikaCommand cmd) {
     switch (cmd) {
         case CMD_FAN_ON:
         case CMD_FAN_OFF:
@@ -163,8 +173,72 @@ bool ArtikaCodeSender::send(uint8_t deviceId, ArtikaCommand cmd) {
         default:
             break;
     }
+}
 
-    return true;
+bool ArtikaCodeSender::noteCode(uint32_t code, uint8_t bitLength) {
+    bool known = false;
+    for (uint8_t d = 0; d < NUM_ACTIVE_DEVICES; d++) {
+        for (uint8_t i = 0; i < CMD_MAX; i++) {
+            const StoredCode& c = codes_[d][i];
+            if (!c.learned || c.code != code || c.bitLength != bitLength) continue;
+            applyToState(d, (ArtikaCommand)i);
+            Serial.printf("[Codes] Noted %s cmd %d: light %s, fan %s\n", DEVICE_NAMES[d], i,
+                          states_[d].lightOn ? "on" : "off", states_[d].fanOn ? "on" : "off");
+            known = true;
+            break;  // On and off share one code, so apply it once
+        }
+    }
+    if (!known) {
+        unknownCode_ = code;
+        unknownBits_ = bitLength;
+        unknownAtMs_ = millis();
+    }
+    return known;
+}
+
+// --- Saving tracked state ---
+
+static uint8_t packState(const DeviceFanState& s) {
+    return (s.fanOn ? 1 : 0) | (s.lightOn ? 2 : 0) | (s.fanForward ? 4 : 0) | ((s.fanSpeed & 3) << 3);
+}
+
+static DeviceFanState unpackState(uint8_t v) {
+    DeviceFanState s;
+    s.fanOn = v & 1;
+    s.lightOn = v & 2;
+    s.fanForward = v & 4;
+    s.fanSpeed = (v >> 3) & 3;
+    return s;
+}
+
+void ArtikaCodeSender::loadStates() {
+    Preferences prefs;
+    bool open = prefs.begin(NVS_STATE_NS, true);  // Fails until something was saved
+    for (uint8_t d = 0; d < NUM_ACTIVE_DEVICES; d++) {
+        char key[4];
+        snprintf(key, sizeof(key), "d%d", d);
+        uint8_t initial = packState(DeviceFanState());
+        savedStates_[d] = open ? prefs.getUChar(key, initial) : initial;
+        states_[d] = unpackState(savedStates_[d]);
+        Serial.printf("[Codes] Restored %s: light %s, fan %s\n", DEVICE_NAMES[d],
+                      states_[d].lightOn ? "on" : "off", states_[d].fanOn ? "on" : "off");
+    }
+    if (open) prefs.end();
+}
+
+void ArtikaCodeSender::saveStatesIfChanged() {
+    for (uint8_t d = 0; d < NUM_ACTIVE_DEVICES; d++) {
+        uint8_t packed = packState(states_[d]);
+        if (packed == savedStates_[d]) continue;
+        savedStates_[d] = packed;
+
+        Preferences prefs;
+        if (!prefs.begin(NVS_STATE_NS, false)) return;
+        char key[4];
+        snprintf(key, sizeof(key), "d%d", d);
+        prefs.putUChar(key, packed);
+        prefs.end();
+    }
 }
 
 const DeviceFanState& ArtikaCodeSender::getState(uint8_t deviceId) const {
@@ -174,6 +248,7 @@ const DeviceFanState& ArtikaCodeSender::getState(uint8_t deviceId) const {
 }
 
 bool ArtikaCodeSender::sendCode(uint32_t code, uint8_t bits) {
+    RadioController::Lock lock(radioController);
     configureTx();
     ArtikaProtocol::transmit(txPin_, code, bits, 10);
     restoreRx();
@@ -197,6 +272,11 @@ void ArtikaCodeSender::store(uint8_t deviceId, ArtikaCommand cmd, uint32_t code,
 
     // Auto-save this device to NVS after storing
     saveDeviceToNVS(deviceId);
+
+    if (unknownBits_ == bitLength && unknownCode_ == code && millis() - unknownAtMs_ < 15000) {
+        unknownBits_ = 0;  // On and off share one code, so apply it once
+        applyToState(deviceId, cmd);
+    }
 }
 
 bool ArtikaCodeSender::isLearned(uint8_t deviceId, ArtikaCommand cmd) const {
@@ -234,6 +314,7 @@ void ArtikaCodeSender::clear(uint8_t deviceId, ArtikaCommand cmd) {
 }
 
 void ArtikaCodeSender::configureTx() {
+    radioController.stopRawCapture();  // The main loop starts it again
     // Exact same sequence as working sendraw command
     ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.setModulation(2);      // ASK/OOK

@@ -14,9 +14,11 @@ static RCSwitch rcSwitch;
 // Ring buffer that keeps the newest pulses. Receiver noise alone produces about 700
 // pulses per second, so a buffer that stops when full misses most button presses.
 #define RAW_BUFFER_SIZE 1024
-static volatile uint16_t rawPulses[RAW_BUFFER_SIZE];
+static volatile uint32_t rawPulses[RAW_BUFFER_SIZE];
 static volatile uint16_t rawHead = 0;  // Next write position
 static volatile uint16_t rawPulseCount = 0;
+static volatile uint32_t rawTotal = 0;  // Pulses ever captured, for takeNewPulses()
+static uint32_t rawTaken = 0;
 static volatile uint32_t rawLastMicros = 0;
 static volatile bool rawCapturing = false;
 static portMUX_TYPE rawMux = portMUX_INITIALIZER_UNLOCKED;
@@ -28,9 +30,9 @@ static void IRAM_ATTR rawPulseISR() {
     uint32_t duration = now - rawLastMicros;
     rawLastMicros = now;
 
-    // Clamp long silences instead of dropping them, which would lose the gap before a frame
     portENTER_CRITICAL_ISR(&rawMux);
-    rawPulses[rawHead] = duration > 65535 ? 65535 : (uint16_t)duration;
+    rawPulses[rawHead] = duration;
+    rawTotal = rawTotal + 1;
     rawHead = (rawHead + 1) % RAW_BUFFER_SIZE;
     if (rawPulseCount < RAW_BUFFER_SIZE) rawPulseCount++;
     portEXIT_CRITICAL_ISR(&rawMux);
@@ -42,6 +44,7 @@ RadioController::RadioController()
     , currentChannel_(0)
     , frequency_(433.92)
     , listening_(false)
+    , mutex_(xSemaphoreCreateRecursiveMutex())
 {
 }
 
@@ -146,6 +149,8 @@ static bool detectCC1101(uint8_t csnPin, uint8_t attempt, uint8_t& version) {
 
 bool RadioController::begin(uint8_t gdo0Pin, uint8_t csnPin) {
     // `diag` calls this again at runtime
+    Lock lock(*this);
+    stopRawCapture();
     bool wasListening = listening_;
     if (wasListening) {
         rcSwitch.disableReceive();
@@ -384,6 +389,9 @@ TransmitResult RadioController::transmitCode(unsigned long code, uint8_t bitLeng
 void RadioController::startListening() {
     if (!initialized_) return;
 
+    Lock lock(*this);
+    stopRawCapture();  // Both use the interrupt on GDO0
+
     // Set CC1101 to RX mode (OOK/ASK, async serial on GDO0)
     ELECHOUSE_cc1101.SetRx();
     rcSwitch.enableReceive(digitalPinToInterrupt(gdo0Pin_));
@@ -471,6 +479,8 @@ uint8_t RadioController::getChannel() const {
 void RadioController::startRawCapture() {
     if (!initialized_) return;
 
+    Lock lock(*this);
+
     // Stop RCSwitch. Only if it is receiving: otherwise it detaches an invalid pin and logs errors
     if (listening_) {
         rcSwitch.disableReceive();
@@ -478,7 +488,7 @@ void RadioController::startRawCapture() {
     }
 
     resetRawCapture();
-    rawLastMicros = micros();
+    // rawLastMicros keeps its value, so the first pulse spans the pause in capturing
     rawCapturing = true;
 
     // CRITICAL: Fully reconfigure CC1101 for OOK async serial output on GDO0
@@ -496,7 +506,11 @@ void RadioController::startRawCapture() {
 
     // Configure GPIO4 for interrupt capture
     gpio_num_t pin = (gpio_num_t)gdo0Pin_;
-    esp_err_t err = gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
+    static bool isrServiceInstalled = false;
+    if (!isrServiceInstalled) {
+        gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
+        isrServiceInstalled = true;
+    }
     gpio_set_direction(pin, GPIO_MODE_INPUT);
     gpio_set_intr_type(pin, GPIO_INTR_ANYEDGE);
     gpio_isr_handler_remove(pin);
@@ -505,6 +519,8 @@ void RadioController::startRawCapture() {
 }
 
 void RadioController::stopRawCapture() {
+    Lock lock(*this);
+    if (!rawCapturing) return;
     rawCapturing = false;
     gpio_num_t pin = (gpio_num_t)gdo0Pin_;
     gpio_intr_disable(pin);
@@ -518,12 +534,35 @@ uint16_t RadioController::getRawPulseCount() const {
 
 uint16_t RadioController::getRawPulse(uint16_t index) const {
     if (index >= rawPulseCount) return 0;
-    return rawPulses[(rawHead + RAW_BUFFER_SIZE - rawPulseCount + index) % RAW_BUFFER_SIZE];
+    // Clamp long silences instead of dropping them, which would lose the gap before a frame
+    uint32_t us = rawPulses[(rawHead + RAW_BUFFER_SIZE - rawPulseCount + index) % RAW_BUFFER_SIZE];
+    return us > 65535 ? 65535 : (uint16_t)us;
+}
+
+bool RadioController::isRawCapturing() const {
+    return rawCapturing;
+}
+
+uint16_t RadioController::takeNewPulses(uint32_t* out, uint16_t max, bool& lost) {
+    lost = false;
+    portENTER_CRITICAL(&rawMux);
+    uint32_t waiting = rawTotal - rawTaken;
+    if (waiting > RAW_BUFFER_SIZE) {
+        lost = true;
+        waiting = RAW_BUFFER_SIZE;
+        rawTaken = rawTotal - RAW_BUFFER_SIZE;
+    }
+    uint16_t count = waiting < max ? waiting : max;
+    for (uint16_t i = 0; i < count; i++) {
+        out[i] = rawPulses[(rawHead + RAW_BUFFER_SIZE - waiting + i) % RAW_BUFFER_SIZE];
+    }
+    rawTaken += count;
+    portEXIT_CRITICAL(&rawMux);
+    return count;
 }
 
 void RadioController::resetRawCapture() {
     portENTER_CRITICAL(&rawMux);
-    rawHead = 0;
     rawPulseCount = 0;
     portEXIT_CRITICAL(&rawMux);
 }

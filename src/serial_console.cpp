@@ -20,6 +20,9 @@ static struct {
 } learnedCodes[MAX_LEARNED_CODES] = {};
 static_assert(FRAME_MAX_PULSES <= MAX_RAW_PULSES_PER_CODE, "A frame must fit the code storage");
 
+// The radio keeps capturing in the background, so `sendraw` needs its own copy
+static RemoteFrame lastCapturedFrame = {};
+
 // Listens for up to 10 seconds and stops as soon as a button's code has been received twice
 static RemoteFrame captureFrame(RadioController& radio) {
     radio.startRawCapture();
@@ -30,6 +33,7 @@ static RemoteFrame captureFrame(RadioController& radio) {
         frame = radio.findRawFrame();
     }
     radio.stopRawCapture();
+    lastCapturedFrame = frame;
     return frame;
 }
 
@@ -548,6 +552,8 @@ void SerialConsole::cmdSend(const char* args) {
         uint8_t bits = 24;  // Default 24 bits
         Serial.printf("  ► Sending code 0x%06lX (%d bits) × 10...\n", code, bits);
 
+        RadioController::Lock lock(radio_);
+        radio_.stopRawCapture();  // The main loop starts it again
         ELECHOUSE_cc1101.setSidle();
         ELECHOUSE_cc1101.setModulation(2);
         ELECHOUSE_cc1101.setPktFormat(3);
@@ -555,6 +561,7 @@ void SerialConsole::cmdSend(const char* args) {
         delay(5);
 
         ArtikaProtocol::transmit(4, code, bits, 10);
+        artikaCodes.noteCode(code, bits);
 
         ELECHOUSE_cc1101.setSidle();
         ELECHOUSE_cc1101.SetRx();
@@ -579,6 +586,8 @@ void SerialConsole::cmdSend(const char* args) {
                   learnedCodes[slot].bitLength);
 
     // Configure CC1101 for async serial TX mode on GDO0
+    RadioController::Lock lock(radio_);
+    radio_.stopRawCapture();  // The main loop starts it again
     ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.setModulation(2);      // ASK/OOK
     ELECHOUSE_cc1101.setPktFormat(3);       // Async serial mode
@@ -594,6 +603,7 @@ void SerialConsole::cmdSend(const char* args) {
         ArtikaProtocol::transmit(4, learnedCodes[slot].code,
                                   learnedCodes[slot].bitLength, 10);
     }
+    artikaCodes.noteCode(learnedCodes[slot].code, learnedCodes[slot].bitLength);
 
     ELECHOUSE_cc1101.setSidle();
     // Restore RX config
@@ -627,12 +637,7 @@ void SerialConsole::cmdCodes() {
 }
 
 void SerialConsole::cmdSendRaw() {
-    if (radio_.getRawPulseCount() == 0) {
-        Serial.println(F("  ✗ No raw capture in buffer. Run 'rawcap' first."));
-        return;
-    }
-
-    RemoteFrame frame = radio_.findRawFrame();
+    const RemoteFrame& frame = lastCapturedFrame;
     if (!frame.isReliable()) {
         Serial.println(F("  ✗ No clean code in the last capture, so nothing was sent."));
         Serial.println(F("    Run 'rawcap' again and hold the button for 1-2 seconds."));
@@ -643,6 +648,8 @@ void SerialConsole::cmdSendRaw() {
                   (unsigned long)frame.code, frame.bitLength, frame.pulseCount);
 
     // Transmit — configure CC1101 for async TX
+    RadioController::Lock lock(radio_);
+    radio_.stopRawCapture();  // The main loop starts it again
     ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.setModulation(2);      // ASK/OOK
     ELECHOUSE_cc1101.setPktFormat(3);       // Async serial mode
@@ -651,6 +658,7 @@ void SerialConsole::cmdSendRaw() {
 
     // Replay the exact timing 5 times
     ArtikaProtocol::transmitRaw(4, frame.pulses, frame.pulseCount, 5);
+    artikaCodes.noteCode(frame.code, frame.bitLength);
 
     ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.SetRx();

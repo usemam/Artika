@@ -3,6 +3,8 @@
 #ifndef NATIVE_BUILD
 
 #include <stdint.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include "models.h"
 #include "remote_frame.h"
 
@@ -72,6 +74,23 @@ public:
     uint16_t getRawPulse(uint16_t index) const;  // 0 = oldest
     RemoteFrame findRawFrame() const;  // Looks for a remote's code; also works during capture
     void resetRawCapture();
+    bool isRawCapturing() const;
+
+    // Copies pulses that arrived since the last call, oldest first. Independent of
+    // resetRawCapture(). `lost` is set if some were overwritten before being read.
+    uint16_t takeNewPulses(uint32_t* out, uint16_t max, bool& lost);
+
+    // Held while changing between RX and TX: commands can come from the main loop
+    // and from the network task.
+    class Lock {
+    public:
+        explicit Lock(RadioController& radio) : mutex_(radio.mutex_) { xSemaphoreTakeRecursive(mutex_, portMAX_DELAY); }
+        ~Lock() { xSemaphoreGiveRecursive(mutex_); }
+        Lock(const Lock&) = delete;
+        Lock& operator=(const Lock&) = delete;
+    private:
+        SemaphoreHandle_t mutex_;
+    };
 
 private:
     bool initialized_;
@@ -79,6 +98,7 @@ private:
     uint8_t currentChannel_;
     float frequency_;
     bool listening_;
+    SemaphoreHandle_t mutex_;
 
     // Verify the CC1101 module responds over SPI
     bool verifySPI();

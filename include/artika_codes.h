@@ -57,7 +57,8 @@ struct StoredCode {
     bool learned;
 };
 
-// Per-device state (tracked locally, synced between UI and Alexa)
+// Per-device state: what the fan should be doing, since it can't report back.
+// Saved to NVS, so it survives a restart.
 struct DeviceFanState {
     bool fanOn = false;
     bool lightOn = false;
@@ -141,6 +142,16 @@ public:
      */
     const DeviceFanState& getState(uint8_t deviceId) const;
 
+    /**
+     * Update tracked state for a code that went out without send(): a press on the
+     * original remote, or a serial command.
+     * @return true if the code is learned for any device
+     */
+    bool noteCode(uint32_t code, uint8_t bitLength);
+
+    /** Save tracked state to NVS if it changed. Call from the main loop. */
+    void saveStatesIfChanged();
+
     /** Correct tracked state without transmitting. */
     void assumeFan(uint8_t deviceId, bool on) { if (deviceId < MAX_DEVICES) states_[deviceId].fanOn = on; }
     void assumeLight(uint8_t deviceId, bool on) { if (deviceId < MAX_DEVICES) states_[deviceId].lightOn = on; }
@@ -153,8 +164,17 @@ public:
 private:
     StoredCode codes_[MAX_DEVICES][CMD_MAX];
     DeviceFanState states_[MAX_DEVICES];
+    uint8_t savedStates_[MAX_DEVICES] = {};  // As packed in NVS
     uint8_t txPin_ = 4;
 
+    // Last code noteCode() didn't know. If it is being learned right now, that
+    // press also switched the fan, so store() applies it.
+    uint32_t unknownCode_ = 0;
+    uint8_t unknownBits_ = 0;
+    uint32_t unknownAtMs_ = 0;
+
+    void applyToState(uint8_t deviceId, ArtikaCommand cmd);
+    void loadStates();
     void configureTx();
     void restoreRx();
     void saveDeviceToNVS(uint8_t deviceId);

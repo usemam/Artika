@@ -62,3 +62,62 @@ RemoteFrame findRemoteFrame(const uint16_t* pulses, uint16_t count) {
     }
     return best;
 }
+
+void RemotePressDetector::startFrame() {
+    inFrame_ = true;
+    haveFirst_ = false;
+    code_ = 0;
+    bits_ = 0;
+}
+
+bool RemotePressDetector::isNewPress() {
+    Recent* oldest = &recent_[0];
+    for (Recent& r : recent_) {
+        if (r.code == code_ && r.bitLength == bits_) {
+            bool released = r.silentUs >= RELEASE_US;
+            r.silentUs = 0;
+            return released;
+        }
+        if (r.silentUs > oldest->silentUs) oldest = &r;
+    }
+    oldest->code = code_;
+    oldest->bitLength = bits_;
+    oldest->silentUs = 0;
+    return true;
+}
+
+bool RemotePressDetector::feed(uint32_t pulseUs, RemotePress& press) {
+    for (Recent& r : recent_) {
+        r.silentUs = pulseUs > UINT32_MAX - r.silentUs ? UINT32_MAX : r.silentUs + pulseUs;
+    }
+
+    uint16_t us = pulseUs > UINT16_MAX ? UINT16_MAX : (uint16_t)pulseUs;
+
+    if (isGap(us)) {
+        // Closing pulse, then the gap. This gap also starts the next frame.
+        bool complete = inFrame_ && haveFirst_ && isShort(first_) && bits_ >= FRAME_MIN_BITS;
+        bool pressed = complete && isNewPress();
+        if (pressed) press = {code_, bits_};
+        startFrame();
+        return pressed;
+    }
+    if (!inFrame_) return false;
+
+    if (!haveFirst_) {
+        first_ = us;
+        haveFirst_ = true;
+        return false;
+    }
+    haveFirst_ = false;
+
+    if (isShort(first_) && isLong(us)) {
+        code_ = code_ << 1;
+    } else if (isLong(first_) && isShort(us)) {
+        code_ = (code_ << 1) | 1;
+    } else {
+        inFrame_ = false;
+        return false;
+    }
+    if (++bits_ > FRAME_MAX_BITS) inFrame_ = false;
+    return false;
+}

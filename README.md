@@ -143,6 +143,20 @@ Access at `http://<device-ip>:8080/`:
 
 State tracking: Alexa and the Web UI share state. If you turn the fan on from the Web UI, Alexa knows it's on. Saying "turn off" will only send the toggle if it's currently on.
 
+The fan can't report back, so the bridge tracks what the state should be:
+
+- It is saved to flash, so it survives a restart.
+- The bridge listens for the original remotes and follows the buttons you learned on the Setup page.
+- It can still go wrong: a command or remote press isn't received, a built-in fan timer runs out, a button that isn't learned (such as All on/off) is used, or the fan loses power.
+
+If on/off acts reversed, tell the bridge what the light is really doing. This doesn't transmit anything:
+
+```
+curl -X POST http://<device-ip>:8080/api/light -H "Content-Type: application/json" -d '{"device": 0, "action": "assume_on"}'
+```
+
+Use `assume_off` if the light is off, `"device": 1` for the Dining Room, and `/api/fan` for the fan. `GET /api/status?device=0` shows the tracked state.
+
 ## Supported Remote Buttons
 
 Based on the Artika REM-ARTC-3 remote (Dining Room). According to its FCC manual, REM-ART-1 (Bedroom) has the same buttons except CCT COOL and CCT WARM, so leave those two as "Not learned" for the Bedroom:
