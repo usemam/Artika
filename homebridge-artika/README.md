@@ -20,63 +20,76 @@ The fans can't report back, so all this relies on the board's record of what is 
 
 ## Install on the Raspberry Pi
 
-Homebridge runs in its own Docker container, so it doesn't touch OpenMediaVault or PhotoPrism. Nothing here opens a port to the internet.
+These steps are for OpenMediaVault 8, which runs PhotoPrism in Podman. Homebridge gets its own Podman container next to it, so PhotoPrism and its settings stay as they are. systemd starts Homebridge when the Pi boots. Nothing here opens a port to the internet.
+
+Run the commands on the Pi over SSH.
 
 ### 1. Check the Pi
 
-Over SSH:
-
 ```bash
-uname -m                 # must say aarch64: the Homebridge image is 64-bit only
-docker compose version   # must print a version
+uname -m                        # must say aarch64: the Homebridge image is 64-bit only
+podman --version                # must be 5 or later
 sudo ss -ltnp | grep ':8581 '   # must print nothing: the Homebridge UI needs this port
 ```
-
-If Docker is missing, install the compose plugin in OpenMediaVault first.
 
 Also reserve the board's address (192.168.86.37) in the Google Home app, so that it doesn't change.
 
 ### 2. Start Homebridge
 
-Make a folder on the data disk, not the SD card, and put this in `docker-compose.yml` there. Set your own time zone:
-
-```yaml
-services:
-  homebridge:
-    image: homebridge/homebridge:latest
-    container_name: homebridge
-    restart: unless-stopped
-    network_mode: host
-    volumes:
-      - ./data:/homebridge
-    environment:
-      - TZ=America/Toronto
-      - ENABLE_AVAHI=0   # OpenMediaVault may run its own; Homebridge announces itself
-    stop_grace_period: 30s
-    logging:
-      driver: json-file
-      options:
-        max-size: '10m'
-        max-file: '1'
-```
+Its settings go in `/var/lib/homebridge`, outside the NAS's shared folders, because the Nest sign-in is stored there.
 
 ```bash
-docker compose up -d
+sudo mkdir -p -m 700 /var/lib/homebridge
+sudo tee /etc/containers/systemd/homebridge.container >/dev/null <<'EOF'
+[Unit]
+Description=Homebridge
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=homebridge
+Image=docker.io/homebridge/homebridge:latest
+Network=host
+Volume=/var/lib/homebridge:/homebridge
+Environment=TZ=America/Los_Angeles
+# OpenMediaVault may run its own Avahi; Homebridge announces itself
+Environment=ENABLE_AVAHI=0
+PodmanArgs=--stop-timeout=30
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo podman pull docker.io/homebridge/homebridge:latest   # takes a few minutes
+sudo systemctl daemon-reload
+sudo systemctl start homebridge
 ```
 
-Open `http://<pi-address>:8581` and create the login. In **Settings**, set the mDNS advertiser to **Ciao**.
+There is no `systemctl enable` step: the `[Install]` part makes it start at every boot, and `systemctl enable` refuses units made this way.
+
+The first start takes a minute or so. Then open `http://<pi-address>:8581` and create the login.
 
 ### 3. Install the plugin
 
-Copy `homebridge-artika-1.0.0.tgz` into the `data` folder, then:
+From your computer, in the folder with the package, copy it to the Pi:
 
 ```bash
-docker exec -w /homebridge homebridge npm install ./homebridge-artika-1.0.0.tgz
+scp homebridge-artika-1.0.0.tgz <user>@<pi-address>:/tmp/
 ```
 
-Keep the file there, because Homebridge needs it again when it reinstalls its plugins.
+On the Pi:
 
-In the Homebridge UI, open the JSON config and add this to `platforms`:
+```bash
+sudo mv /tmp/homebridge-artika-1.0.0.tgz /var/lib/homebridge/
+sudo podman exec -w /homebridge homebridge npm install ./homebridge-artika-1.0.0.tgz
+```
+
+Keep the package there, because Homebridge needs it again when it reinstalls its plugins.
+
+In the Homebridge UI, open the JSON config and add this to `platforms`, after a comma:
 
 ```json
 {
@@ -86,7 +99,7 @@ In the Homebridge UI, open the JSON config and add this to `platforms`:
 }
 ```
 
-Restart Homebridge. In the iPhone's Home app choose **Add Accessory** and scan the code shown in the Homebridge UI. iOS warns that the accessory is uncertified; that is normal for Homebridge.
+Save, then restart with `sudo systemctl restart homebridge`. In the iPhone's Home app choose **Add Accessory** and scan the code shown in the Homebridge UI. iOS warns that the accessory is uncertified; that is normal for Homebridge. If the iPhone can't find it, set the mDNS advertiser to **Ciao** in the Homebridge UI's settings and restart.
 
 ### 4. Connect the Nest thermostat
 
@@ -99,13 +112,22 @@ This needs the personal Google account (gmail.com, not Workspace) that the therm
 5. On the Pi, run the sign-in and follow its questions:
 
    ```bash
-   docker exec -it homebridge node /homebridge/node_modules/homebridge-artika/dist/src/nestAuth.js /homebridge
+   sudo podman exec -it homebridge node /homebridge/node_modules/homebridge-artika/dist/src/nestAuth.js /homebridge
    ```
 
    Google warns that the app isn't verified, because it is your own. Choose **Advanced**, then continue.
-6. Restart Homebridge.
+6. Restart Homebridge: `sudo systemctl restart homebridge`.
 
-The sign-in is saved in `data/artika-nest.json` on the Pi and nowhere else. Don't share or commit that file.
+The sign-in is saved in `/var/lib/homebridge/artika-nest.json` on the Pi and nowhere else. Don't share or commit that file.
+
+### Looking after it
+
+| What you want | Command |
+|---------------|---------|
+| Is it running? | `sudo systemctl status homebridge` |
+| Show the log | `sudo tail -f /var/lib/homebridge/homebridge.log` |
+| Update Homebridge | `sudo podman pull docker.io/homebridge/homebridge:latest`, then `sudo systemctl restart homebridge` |
+| Remove it | `sudo systemctl stop homebridge`, delete `/etc/containers/systemd/homebridge.container`, then `sudo systemctl daemon-reload` |
 
 ## Settings
 
