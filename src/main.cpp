@@ -308,6 +308,9 @@ void loop() {
     // 7. Follow the original remotes, and remember on/off across restarts
     followRemotes();
     artikaCodes.saveStatesIfChanged();
+
+    // 8. Reboot after a firmware update from the web page
+    otaHandler.loop();
 }
 
 #endif // NATIVE_BUILD

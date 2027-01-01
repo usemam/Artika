@@ -508,7 +508,10 @@ void RadioController::startRawCapture() {
     gpio_num_t pin = (gpio_num_t)gdo0Pin_;
     static bool isrServiceInstalled = false;
     if (!isrServiceInstalled) {
-        gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
+        // Not ESP_INTR_FLAG_IRAM: the handler calls micros(), which the Arduino core keeps
+        // in flash, so an interrupt during a flash write (firmware update, NVS) would
+        // crash the board. Without the flag, interrupts wait until the write is done.
+        gpio_install_isr_service(0);
         isrServiceInstalled = true;
     }
     gpio_set_direction(pin, GPIO_MODE_INPUT);

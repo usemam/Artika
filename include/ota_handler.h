@@ -72,16 +72,10 @@ public:
     void begin(AsyncWebServer& server);
 
     /**
-     * Handle a chunk of firmware upload data.
-     * Called by the ESPAsyncWebServer upload callback for each chunk.
-     *
-     * @param data   Pointer to the chunk data
-     * @param len    Length of this chunk
-     * @param index  Byte offset of this chunk in the total upload
-     * @param total  Total upload size
-     * @return OTAStatus indicating success or error
+     * Reboots into the new firmware shortly after an update, once the reply has been
+     * sent. Call from the main loop.
      */
-    OTAStatus handleUpload(uint8_t* data, size_t len, size_t index, size_t total);
+    void loop();
 
     /**
      * Validate the binary header. Delegates to the standalone validateOTABinary().
@@ -89,7 +83,7 @@ public:
     bool validateBinary(const uint8_t* header, size_t totalSize);
 
     /**
-     * Mark update complete and reboot into the new firmware.
+     * Reboot into the new firmware.
      */
     void reboot();
 
@@ -107,9 +101,16 @@ public:
 
 private:
     static constexpr size_t MAX_FIRMWARE_SIZE = OTA_MAX_FIRMWARE_SIZE;
-    bool updateInProgress_ = false;
-    bool updateFailed_ = false;
-    OTAStatus lastError_ = OTAStatus::OK;
+    AsyncWebServerRequest* uploader_ = nullptr;  // The request being written to flash
+    uint32_t rebootRequestedMs_ = 0;
+    volatile bool rebootPending_ = false;  // Set in the network task, read in the main loop
+
+    // Writes one chunk. `index` is its offset in the file, `final` marks the last one.
+    OTAStatus handleUpload(AsyncWebServerRequest* request, uint8_t* data, size_t len,
+                           size_t index, bool final);
+
+    // Discards the update if it belongs to this request
+    void cancel(AsyncWebServerRequest* request);
 };
 
 #endif // NATIVE_BUILD

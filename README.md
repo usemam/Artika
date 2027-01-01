@@ -60,6 +60,10 @@ Compiles and flashes the firmware to your ESP32 over USB.
 pio run -e esp32dev --target upload
 ```
 
+### Update Firmware Over WiFi
+
+Build the firmware, then upload `.pio/build/esp32dev/firmware.bin` on the board's Update page (`http://<board-ip>:8080/ota`). The board restarts into the new firmware by itself. Learned codes and WiFi settings are kept. This doesn't update the web UI files; use `uploadfs` for those.
+
 ### Upload Web UI (SPIFFS)
 
 Uploads the HTML/CSS/JS files to the ESP32's flash storage. Run this once, and again if you change any web UI files.
