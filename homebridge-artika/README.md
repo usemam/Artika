@@ -87,14 +87,14 @@ The first start takes a minute or so. Then open `http://<pi-address>:8581` and c
 From your computer, in the folder with the package, copy it to the Pi:
 
 ```bash
-scp homebridge-artika-1.0.0.tgz <user>@<pi-address>:/tmp/
+scp homebridge-artika-1.0.1.tgz <user>@<pi-address>:/tmp/
 ```
 
 On the Pi:
 
 ```bash
-sudo mv /tmp/homebridge-artika-1.0.0.tgz /var/lib/homebridge/
-sudo podman exec -w /homebridge homebridge npm install ./homebridge-artika-1.0.0.tgz
+sudo mv /tmp/homebridge-artika-1.0.1.tgz /var/lib/homebridge/
+sudo podman exec -w /homebridge homebridge npm install ./homebridge-artika-1.0.1.tgz
 ```
 
 Keep the package there, because Homebridge needs it again when it reinstalls its plugins.
@@ -136,6 +136,7 @@ The sign-in is saved in `/var/lib/homebridge/artika-nest.json` on the Pi and now
 |---------------|---------|
 | Is it running? | `sudo systemctl status homebridge` |
 | Show the log | `sudo tail -f /var/lib/homebridge/homebridge.log` |
+| Update the plugin | Repeat the copy and install commands of step 3 with the new package, then `sudo systemctl restart homebridge` |
 | Update Homebridge | `sudo podman pull docker.io/homebridge/homebridge:latest`, then `sudo systemctl restart homebridge` |
 | Remove it | `sudo systemctl disable --now homebridge`, delete `/etc/systemd/system/homebridge.service`, then `sudo systemctl daemon-reload` |
 

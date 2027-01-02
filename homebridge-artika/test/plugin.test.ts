@@ -20,7 +20,7 @@ const newRule = () => new HvacRule(board, ROOMS, 5 * MINUTE, quiet, saved,
 
 beforeEach(async () => {
   fake = new FakeBoard();
-  board = new Board(await fake.start(), { gapMs: 5, pollMs: 5, confirmTimeoutMs: 300 });
+  board = new Board(await fake.start(), { requestTimeoutMs: 100, gapMs: 5, pollMs: 5, confirmTimeoutMs: 300 });
   saved = undefined;
 });
 afterEach(() => fake.stop());
@@ -45,6 +45,35 @@ test('on/off and speed from a home app become one change', async () => {
   room.setFan({ speed: 1 });
   await new Promise<void>((resolve) => room.onChange(() => resolve()));
   assert.equal(fake.rooms[0]!.fanOn, false);
+});
+
+test('a lost request is sent again, without pressing a toggle twice', async () => {
+  fake.lose = 1;
+  assert.equal((await board.getState(0)).fanOn, false);
+  fake.lose = 1; // Never arrives
+  await board.setLight(0, true);
+  fake.lose = 1; // Arrives, but the reply is lost
+  fake.lateRuns = true;
+  await board.setFan(0, { on: true });
+  assert.deepEqual(fake.sent, ['0 light', '0 fan']);
+});
+
+test('a room keeps its state through short gaps and warns once in a long one', async () => {
+  const warnings: string[] = [];
+  const room = new Room(0, 'Bedroom', board, { ...quiet, warn: (message) => warnings.push(message) });
+  await room.refresh();
+  fake.lose = 4; // Two refreshes, each with its second try
+  await room.refresh();
+  await room.refresh();
+  assert.ok(room.state);
+  await room.refresh();
+  assert.equal(warnings.length, 0);
+  fake.lose = 8;
+  for (let i = 0; i < 4; i++) await room.refresh();
+  assert.equal(room.state, undefined);
+  assert.equal(warnings.length, 1);
+  await room.refresh();
+  assert.ok(room.state);
 });
 
 test('percent and speed agree', () => {

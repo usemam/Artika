@@ -1,7 +1,7 @@
 {
   "name": "homebridge-artika",
   "displayName": "Artika Fans",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Artika ceiling fans in Apple Home, and a rule that runs them with a Nest thermostat",
   "license": "UNLICENSED",

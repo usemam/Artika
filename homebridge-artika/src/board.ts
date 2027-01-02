@@ -32,7 +32,11 @@ export class Board {
   }
 
   async getState(device: number): Promise<RoomState> {
-    const body = await this.request(`/api/status?device=${device}`);
+    const path = `/api/status?device=${device}`;
+    const body = await this.request(path).catch((error) => {
+      if (error instanceof BoardRefusedError) throw error;
+      return this.request(path); // Wi-Fi drops a request now and then, so try once more
+    });
     return {
       fanOn: body.fan.power === 'on',
       speed: body.fan.speed,
@@ -65,7 +69,15 @@ export class Board {
   private async command(
     path: string, payload: object, device: number, done: (state: RoomState) => boolean,
   ): Promise<void> {
-    await this.request(path, payload);
+    try {
+      await this.request(path, payload);
+    } catch (error) {
+      if (error instanceof BoardRefusedError) throw error;
+      // The reply got lost, and maybe the command too. Sending it again is safe once the board's
+      // record shows that it didn't run: the board ignores "on" and "off" that change nothing.
+      if (done(await this.getState(device))) return;
+      await this.request(path, payload);
+    }
     await sleep(this.timing.gapMs);
     const deadline = Date.now() + this.timing.confirmTimeoutMs;
     while (!done(await this.getState(device))) {

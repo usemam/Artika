@@ -12,6 +12,9 @@ export class FakeBoard {
   /** Every button that really went out, such as "0 fan" or "1 speed 1". */
   readonly sent: string[] = [];
   refuse = false;
+  /** Number of coming requests that get no answer. A lost POST still reaches the board if `lateRuns`. */
+  lose = 0;
+  lateRuns = false;
   private pending: (() => void) | undefined;
   private readonly server: Server;
   private readonly loop = setInterval(() => { this.pending?.(); this.pending = undefined; }, 20);
@@ -21,7 +24,11 @@ export class FakeBoard {
       let text = '';
       for await (const chunk of request) text += chunk;
       const url = new URL(request.url!, 'http://board');
+      const lost = this.lose > 0;
+      if (lost) this.lose--;
+      if (lost && !this.lateRuns) return;
       const answer = (code: number, body: object) => {
+        if (lost) return;
         response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
       };
       if (url.pathname === '/api/status') {

@@ -4,11 +4,14 @@ import { errorText, type FanTarget, type Logger, type RoomState } from './types.
 /** Home apps send on/off and speed as separate writes, so wait this long for the rest. */
 const COLLECT_MS = 100;
 
+/** Failed refreshes in a row before the room shows as not responding. Short Wi-Fi gaps are normal. */
+const MAX_FAILURES = 3;
+
 /** One room's fan and light: what the home apps read, and where their commands go. */
 export class Room {
   state: RoomState | undefined;
   private busy = 0;
-  private unreachable = false;
+  private failures = 0;
   private fanTarget: FanTarget | undefined;
   private readonly listeners: ((state: RoomState) => void)[] = [];
 
@@ -28,13 +31,15 @@ export class Room {
     try {
       const state = await this.board.getState(this.device);
       if (this.busy > 0) return; // A command started meanwhile, so this is out of date
-      if (this.unreachable) this.log.info(`${this.name}: the fan board is back`);
-      this.unreachable = false;
+      if (this.failures >= MAX_FAILURES) this.log.info(`${this.name}: the fan board is back`);
+      this.failures = 0;
       this.state = state;
       this.listeners.forEach((listener) => listener(state));
     } catch (error) {
-      if (!this.unreachable) this.log.warn(`${this.name}: ${errorText(error)}`);
-      this.unreachable = true;
+      this.failures++;
+      this.log.debug(`${this.name}: refresh ${this.failures} failed: ${errorText(error)}`);
+      if (this.failures !== MAX_FAILURES) return;
+      this.log.warn(`${this.name}: ${errorText(error)}`);
       this.state = undefined;
     }
   }
