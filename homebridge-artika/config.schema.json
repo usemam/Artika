@@ -17,6 +17,16 @@
         "type": "integer",
         "default": 5,
         "minimum": 0
+      },
+      "nestSource": {
+        "title": "How to read the Nest",
+        "type": "string",
+        "default": "google",
+        "oneOf": [
+          { "title": "Through Google", "enum": ["google"] },
+          { "title": "Through Google, and record the local reading next to it", "enum": ["compare"] },
+          { "title": "On the home network", "enum": ["local"] }
+        ]
       }
     }
   }

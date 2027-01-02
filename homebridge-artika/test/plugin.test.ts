@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Board, BoardRefusedError } from '../src/board.js';
+import { CompareLog } from '../src/compareLog.js';
+import { HvacFeed } from '../src/hvacFeed.js';
+import { guessHvac, type Climate, type HvacStatus } from '../src/hvacGuess.js';
 import { HvacRule, type RuleState } from '../src/hvacRule.js';
 import { NestThermostat } from '../src/nest.js';
 import { Room, toPercent, toSpeed } from '../src/room.js';
@@ -180,15 +186,82 @@ test('reads the thermostat and renews the sign-in', async () => {
     { projectId: 'p', clientId: 'c', clientSecret: 's', refreshToken: 'r', thermostat: 'enterprises/p/devices/d' },
     { token: `${base}/token`, api: `${base}/v1` });
   try {
-    for (const [status, running] of [['OFF', false], ['HEATING', true], ['COOLING', true]] as const) {
+    for (const status of ['OFF', 'HEATING', 'COOLING']) {
       traits = { 'sdm.devices.traits.ThermostatHvac': { status } };
-      assert.equal(await nest.isHvacRunning(), running);
+      assert.equal(await nest.getStatus(), status);
     }
     assert.equal(tokens, 1);
     traits = { 'sdm.devices.traits.Connectivity': { status: 'OFFLINE' }, 'sdm.devices.traits.ThermostatHvac': { status: 'HEATING' } };
-    await assert.rejects(nest.isHvacRunning(), /offline/);
+    await assert.rejects(nest.getStatus(), /offline/);
   } finally {
     google.close();
     google.closeAllConnections();
+  }
+});
+
+const climate = (room: number, heatTarget = 21, coolTarget = 25.5, mode = 4): Climate =>
+  ({ room, heatTarget, coolTarget, mode, sensors: { 2: 20.85, 101: 21.7 } });
+
+test('the guess follows a heating run from the real thermostat', () => {
+  let status: HvacStatus = 'OFF';
+  const seen = [[21.36, 21.11], [21.36, 21.49], [21.36, 21.33], [21.53, 21.27]].map(([room, target]) =>
+    (status = guessHvac(climate(room!, target!), status)));
+  assert.deepEqual(seen, ['OFF', 'HEATING', 'HEATING', 'OFF']);
+});
+
+test('the guess keeps going between the margins and respects the mode', () => {
+  assert.equal(guessHvac(climate(20.95), 'OFF'), 'OFF');
+  assert.equal(guessHvac(climate(20.95), 'HEATING'), 'HEATING');
+  assert.equal(guessHvac(climate(21.1), 'HEATING'), 'OFF');
+  assert.equal(guessHvac(climate(18, 21, 25.5, 0), 'HEATING'), 'OFF');
+  assert.equal(guessHvac(climate(27, 21, 25.5, 4), 'OFF'), 'OFF');
+  assert.equal(guessHvac(climate(18, 21, 25.5, 3), 'OFF'), 'OFF');
+  assert.equal(guessHvac(climate(25.6, 21, 25.5, 3), 'OFF'), 'COOLING');
+  assert.equal(guessHvac(climate(25.6, 21, 25.5, 1), 'HEATING'), 'COOLING');
+  assert.equal(guessHvac(climate(20.9, 21, 25.5, 1), 'OFF'), 'HEATING');
+});
+
+test('a thermostat that stays away counts as off after 30 minutes', async () => {
+  const messages: string[] = [];
+  const log = { ...quiet, info: (m: string) => messages.push(m), warn: (m: string) => messages.push(m) };
+  let fail = false;
+  const feed = new HvacFeed('Nest', async () => {
+    if (fail) throw new Error('offline');
+    return 'HEATING';
+  }, 2, log);
+  assert.equal(feed.current(0), undefined);
+  await feed.poll(0);
+  fail = true;
+  await feed.poll(MINUTE);
+  assert.deepEqual(messages, []);
+  assert.equal(feed.fresh, undefined);
+  await feed.poll(2 * MINUTE);
+  await feed.poll(3 * MINUTE);
+  assert.equal(feed.current(30 * MINUTE), 'HEATING');
+  assert.equal(feed.current(30 * MINUTE + 1), 'OFF');
+  fail = false;
+  await feed.poll(31 * MINUTE);
+  assert.equal(feed.current(31 * MINUTE), 'HEATING');
+  assert.deepEqual(messages, ['Nest: offline', 'Nest is back']);
+});
+
+test('the comparison has a line for each change and one every 10 minutes', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'artika-'));
+  try {
+    const compare = new CompareLog(folder);
+    compare.add(0, climate(20.5), 'HEATING', 'OFF');
+    compare.add(15_000, climate(20.5), 'HEATING', 'OFF');
+    compare.add(30_000, climate(20.5), 'HEATING', 'HEATING');
+    compare.add(45_000, undefined, undefined, undefined);
+    compare.add(10 * MINUTE + 45_000, undefined, undefined, undefined);
+    assert.deepEqual(readFileSync(join(folder, 'artika-nest-compare.csv'), 'utf8').trim().split('\n'), [
+      'time,room,heatTarget,coolTarget,mode,sensors,guess,google',
+      '1970-01-01T00:00:00.000Z,20.5,21,25.5,4,2=20.85 101=21.7,HEATING,OFF',
+      '1970-01-01T00:00:30.000Z,20.5,21,25.5,4,2=20.85 101=21.7,HEATING,HEATING',
+      '1970-01-01T00:00:45.000Z,,,,,,,',
+      '1970-01-01T00:10:45.000Z,,,,,,,',
+    ]);
+  } finally {
+    rmSync(folder, { recursive: true });
   }
 });

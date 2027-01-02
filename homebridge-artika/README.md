@@ -14,7 +14,8 @@ Apple Home works without an Apple home hub while the iPhone is on the home Wi-Fi
 - If you change the speed of a fan or stop it while the rule has it running, the rule leaves that fan alone until the next heating or cooling run.
 - If heating or cooling starts again within the 5 minutes, the fans keep running.
 - The **Fans Follow Nest** switch in Apple Home pauses the rule, for example at night. It leaves the fans as they are.
-- If Google can't be reached for 30 minutes, the rule treats the HVAC as stopped, so the fans don't run forever.
+- If the thermostat's status can't be read for 30 minutes, the rule treats the HVAC as stopped, so the fans don't run forever.
+- Instead of asking Google, the plugin can [read the Nest on the home network](#5-read-the-nest-on-the-home-network-optional).
 
 The fans can't report back, so all this relies on the board's record of what is on. If that record is wrong, correct it as described under "State tracking" in the [main README](../README.md#alexa-voice-commands).
 
@@ -87,14 +88,14 @@ The first start takes a minute or so. Then open `http://<pi-address>:8581` and c
 From your computer, in the folder with the package, copy it to the Pi:
 
 ```bash
-scp homebridge-artika-1.0.1.tgz <user>@<pi-address>:/tmp/
+scp homebridge-artika-1.1.0.tgz <user>@<pi-address>:/tmp/
 ```
 
 On the Pi:
 
 ```bash
-sudo mv /tmp/homebridge-artika-1.0.1.tgz /var/lib/homebridge/
-sudo podman exec -w /homebridge homebridge npm install ./homebridge-artika-1.0.1.tgz
+sudo mv /tmp/homebridge-artika-1.1.0.tgz /var/lib/homebridge/
+sudo podman exec -w /homebridge homebridge npm install ./homebridge-artika-1.1.0.tgz
 ```
 
 Keep the package there, because Homebridge needs it again when it reinstalls its plugins.
@@ -130,6 +131,26 @@ This needs the personal Google account (gmail.com, not Workspace) that the therm
 
 The sign-in is saved in `/var/lib/homebridge/artika-nest.json` on the Pi and nowhere else. Don't share or commit that file.
 
+### 5. Read the Nest on the home network (optional)
+
+A 4th gen Nest Learning Thermostat also answers over Matter, which works without the internet and needs no Google hub. It shares the temperature, the targets and the mode, but not whether it is heating or cooling. So the plugin works that out: heating starts when the room is below the target and ends when it is above, and cooling the other way around. The **How to read the Nest** setting (`nestSource`) decides what is used:
+
+| `nestSource` | The fans follow | Recorded for comparison |
+|--------------|-----------------|-------------------------|
+| `google` | Google | Nothing |
+| `compare` | Google | The local reading next to Google's answer |
+| `local` | The local reading | The same, as long as there is a Google sign-in |
+
+To pair the thermostat, open **Settings > Matter** on it for a code. Then run this on the Pi, with `nestSource` still on `google`:
+
+```bash
+sudo podman exec -it homebridge node /homebridge/node_modules/homebridge-artika/dist/src/nestPair.js /homebridge
+```
+
+Then set `nestSource` and restart Homebridge. To undo the pairing, set it back to `google`, restart, and run the same command with `remove` at the end.
+
+The pairing keys are in `/var/lib/homebridge/artika-matter`. Don't share or commit that folder. The comparison is in `/var/lib/homebridge/artika-nest-compare.csv`, with times in UTC and temperatures in °C. It gets a line for each change and may be deleted at any time.
+
 ### Looking after it
 
 | What you want | Command |
@@ -145,6 +166,7 @@ The sign-in is saved in `/var/lib/homebridge/artika-nest.json` on the Pi and now
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `boardUrl` | none | Address of the board, with port 8080 |
+| `nestSource` | `google` | Where the heating or cooling status comes from, see step 5 |
 | `stopDelayMinutes` | 5 | How long the fans keep running after heating or cooling stops |
 
 ## Development

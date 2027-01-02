@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { HvacStatus } from './hvacGuess.js';
 
 export interface NestCredentials {
   projectId: string;
@@ -80,7 +81,7 @@ export class NestThermostat {
 
   constructor(private readonly credentials: NestCredentials, private readonly urls: NestUrls = GOOGLE_URLS) {}
 
-  async isHvacRunning(): Promise<boolean> {
+  async getStatus(): Promise<HvacStatus> {
     const response = await fetch(`${this.urls.api}/${this.credentials.thermostat}`, {
       headers: { Authorization: `Bearer ${await this.getAccessToken()}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -94,7 +95,7 @@ export class NestThermostat {
     if (status !== 'OFF' && status !== 'HEATING' && status !== 'COOLING') {
       throw new Error(`The thermostat reported an unknown HVAC status: ${status}`);
     }
-    return status !== 'OFF';
+    return status;
   }
 
   private async getAccessToken(): Promise<string> {

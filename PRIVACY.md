@@ -1,6 +1,6 @@
 # Privacy policy: Artika Nest Bridge
 
-Last updated: January 1, 2027
+Last updated: January 2, 2027
 
 Artika Nest Bridge is the Nest part of [homebridge-artika](homebridge-artika/README.md), a plugin that runs on a Raspberry Pi in the owner's home. It starts two ceiling fans when the Nest thermostat heats or cools, and stops them a few minutes after it ends. It is a personal project for one household and isn't offered to the public.
 
@@ -17,7 +17,7 @@ The app only reads. It doesn't change any thermostat setting. It doesn't access 
 
 ## How the app uses it
 
-The heating or cooling status is used only to decide when to start and stop the fans. It isn't used for advertising, profiling, credit decisions or training AI models, and nobody reviews it.
+The heating or cooling status is used to decide when to start and stop the fans. If the owner turns on the comparison, it is also used to check how well the app can tell the same thing from the thermostat's readings on the home network. Only the owner, and anyone the owner chooses to give the record to, sees it. The status isn't used for advertising, profiling, credit decisions or training AI models.
 
 ## What the app stores
 
@@ -25,9 +25,10 @@ Everything stays on the Raspberry Pi:
 
 - **Sign-in details:** the Google project ID, client ID and secret, a refresh token, and the thermostat's ID. They are in a file that only the system account running the plugin and the Pi's administrator can read. The short-lived access token is kept only in memory.
 - **Fan rule status:** whether a heating or cooling run is in progress, and which fans the app started.
+- **Comparison (off by default):** times and the heating or cooling status from Google, next to the temperatures, targets and mode that the thermostat shares on the home network. Those readings don't come from Google.
 - **Log:** when heating or cooling started and stopped, and any error messages from Google.
 
-The other values in the thermostat's record, such as temperature and humidity, aren't stored.
+The other values in Google's record, such as temperature and humidity, aren't stored.
 
 ## Who the app shares it with
 
@@ -42,7 +43,7 @@ The app's use of information received from Google APIs follows the [Google API S
 The stored data stays on the Raspberry Pi until the owner deletes it. To remove it:
 
 1. Remove the app's access on the [Google Account connections page](https://myaccount.google.com/connections). The app can then no longer read the thermostat.
-2. Delete `artika-nest.json`, `artika-rule.json` and `homebridge.log` from the Homebridge folder on the Pi, then restart Homebridge.
+2. Delete `artika-nest.json`, `artika-rule.json`, `artika-nest-compare.csv` and `homebridge.log` from the Homebridge folder on the Pi, then restart Homebridge.
 
 ## Changes and contact
 
