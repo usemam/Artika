@@ -165,6 +165,12 @@ Use `assume_off` if the light is off, `"device": 1` for the Dining Room, and `/a
 
 [homebridge-artika](homebridge-artika/README.md) is a Homebridge plugin for a Raspberry Pi. It puts the fans and lights in Apple Home and runs the fans when a Nest thermostat heats or cools.
 
+### Artika Nest Bridge
+
+Artika Nest Bridge is the name of the plugin's Nest part on Google's sign-in page. With the owner's permission, it asks Google once a minute whether the thermostat is heating or cooling. It runs the ceiling fans on low during that time and stops them 5 minutes after it ends. It only reads the thermostat, and keeps the Google sign-in on the Raspberry Pi. This optional part needs the internet; the ESP32 firmware doesn't.
+
+[Privacy policy](https://github.com/usemam/artika/blob/main/PRIVACY.md) · [Terms of service](https://github.com/usemam/artika/blob/main/TERMS.md)
+
 ## Supported Remote Buttons
 
 Based on the Artika REM-ARTC-3 remote (Dining Room). According to its FCC manual, REM-ART-1 (Bedroom) has the same buttons except CCT COOL and CCT WARM, so leave those two as "Not learned" for the Bedroom:
